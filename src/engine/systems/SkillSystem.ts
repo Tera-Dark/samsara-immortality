@@ -24,8 +24,11 @@ export class SkillSystem {
     }
 
     static equipSkill(engine: GameEngine, skillId: string, slotIndex: number): { success: boolean; message: string } {
-        if (slotIndex < 0 || slotIndex >= 4) {
+        if (slotIndex < 0 || slotIndex >= 6) {
             return { success: false, message: '无效的法术位。' };
+        }
+        while (engine.state.equippedSkills.length < 6) {
+            engine.state.equippedSkills.push(null);
         }
         if (!engine.state.learnedSkills.includes(skillId)) {
             return { success: false, message: '你尚未掌握该法术。' };
@@ -43,7 +46,7 @@ export class SkillSystem {
     }
 
     static unequipSkill(engine: GameEngine, slotIndex: number): { success: boolean; message: string } {
-        if (slotIndex < 0 || slotIndex >= 4) {
+        if (slotIndex < 0 || slotIndex >= 6) {
             return { success: false, message: '无效的法术位。' };
         }
         const skillId = engine.state.equippedSkills[slotIndex];

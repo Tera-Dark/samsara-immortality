@@ -1,12 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import { useGameStore } from '../../store/gameStore';
-import { ABODE_LEVELS, HERB_SEEDS } from '../../data/abode';
+import { ABODE_FORMATIONS, ABODE_LEVELS, HERB_SEEDS, type AbodeFormationKey } from '../../data/abode';
 import { ITEMS } from '../../data/items';
 import { AbodeSystem } from '../../engine/systems/AbodeSystem';
 import { AchievementSystem } from '../../engine/systems/AchievementSystem';
 import {
     Mountain, X, ArrowUpCircle, Sprout, Shovel,
-    Trash2, Lock, Sparkles, ChevronRight
+    Trash2, Lock, Sparkles, ChevronRight, MapPin, Shield,
 } from 'lucide-react';
 
 interface AbodePanelProps {
@@ -14,17 +14,20 @@ interface AbodePanelProps {
 }
 
 export const AbodePanel: React.FC<AbodePanelProps> = ({ onClose }) => {
-    const { engine, gameState } = useGameStore();
+    const { engine, gameState, relocateAbode, upgradeAbodeFormation } = useGameStore();
     const [selectedPlot, setSelectedPlot] = useState<number | null>(null);
     const [actionMsg, setActionMsg] = useState<string | null>(null);
 
-    const abode = useMemo(() => {
-        return engine ? AbodeSystem.getAbodeState(engine) : { level: 0, plots: [] };
-    }, [engine]);
-
+    const abode = AbodeSystem.getAbodeState(engine);
     const currentLevel = ABODE_LEVELS[abode.level] || ABODE_LEVELS[0];
     const nextLevel = ABODE_LEVELS[abode.level + 1] || null;
-    const availableSeeds = useMemo(() => (engine ? AbodeSystem.getAvailableSeeds(engine) : []), [engine]);
+    const availableSeeds = useMemo(() => (engine ? AbodeSystem.getAvailableSeeds(engine) : []), [engine, abode.level]);
+    const totalCultivationBonus = AbodeSystem.getCultivationBonus(engine);
+
+    const formations = abode.formations || { spiritGather: 0, alchemyFurnace: 0, guardianArray: 0 };
+    const locatedZhouName = abode.locationZhouId
+        ? gameState.world?.hexWorld?.zhous[abode.locationZhouId]?.name || abode.locationZhouId
+        : '尚未选址';
 
     const refreshState = () => {
         AchievementSystem.checkAll(engine);
@@ -62,104 +65,247 @@ export const AbodePanel: React.FC<AbodePanelProps> = ({ onClose }) => {
         if (result.success) refreshState();
     };
 
+    const handleUpgradeFormation = (key: AbodeFormationKey) => {
+        const res = upgradeAbodeFormation(key);
+        setActionMsg(res.message);
+    };
+
+    const handleRelocate = () => {
+        const res = relocateAbode();
+        setActionMsg(res.message);
+    };
+
     const money = gameState.attributes.MONEY || 0;
 
     return (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-            <div className="bg-slate-900 border border-slate-700 rounded-xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
-                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-700 bg-slate-800/50">
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2421]/45 p-4 backdrop-blur-sm"
+            onClick={onClose}
+        >
+            <div
+                className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-[26px] border border-[#D4CBB8] bg-[#F6F1E7] text-[#1F2421] shadow-[0_32px_90px_rgba(31,36,33,0.34)]"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="flex items-center justify-between border-b border-[#DFD7C8] bg-[#FAF6EE] px-6 py-4">
                     <div className="flex items-center gap-3">
-                        <Mountain className="w-5 h-5 text-emerald-400" />
-                        <h2 className="text-lg font-bold text-slate-100">洞府管理</h2>
-                        <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded">{currentLevel.name}</span>
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#C7DBD3] bg-[#E8F3EE] text-[#1E6B52]">
+                            <Mountain className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <h2 className="font-serif text-lg font-semibold text-[#1F2421]">仙居洞府与护山大阵</h2>
+                                <span className="rounded-full border border-[#C5DDD3] bg-[#EEF6F2] px-2.5 py-0.5 text-xs font-medium text-[#1E6B52]">
+                                    {currentLevel.name}
+                                </span>
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-2 text-xs text-[#6E675C]">
+                                <MapPin className="h-3.5 w-3.5 text-[#1E6B52]" />
+                                <span>
+                                    坐落：{locatedZhouName}
+                                    {abode.locationCoord ? ` (${abode.locationCoord.q}, ${abode.locationCoord.r})` : ''}
+                                </span>
+                                {abode.locationSpiritMultiplier && abode.locationSpiritMultiplier > 1 && (
+                                    <span className="text-[#B57B24]">
+                                        · 地脉+{Math.round((abode.locationSpiritMultiplier - 1) * 100)}%
+                                    </span>
+                                )}
+                            </div>
+                        </div>
                     </div>
-                    <button onClick={onClose} className="p-1 hover:bg-slate-700 rounded transition-colors">
-                        <X className="w-5 h-5 text-slate-400" />
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-full border border-[#D4CBB8] bg-white p-2 text-[#5A5349] transition-colors hover:border-[#B83B2A] hover:text-[#B83B2A]"
+                    >
+                        <X className="h-4 w-4" />
                     </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-5">
-                    <div className="bg-slate-800/50 rounded-lg p-4 border border-slate-700/50">
-                        <div className="flex items-start justify-between mb-3">
+                <div className="custom-scrollbar flex-1 space-y-5 overflow-y-auto p-6">
+                    {/* 洞府总览与迁移/升级 */}
+                    <div className="rounded-2xl border border-[#DFD7C8] bg-[#FAF6EE] p-5 shadow-sm">
+                        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <h3 className="text-base font-bold text-slate-200">{currentLevel.name}</h3>
-                                <p className="text-xs text-slate-500 mt-1">{currentLevel.description}</p>
+                                <h3 className="font-serif text-base font-semibold text-[#1F2421]">{currentLevel.name}</h3>
+                                <p className="mt-1 text-xs leading-relaxed text-[#625B51]">{currentLevel.description}</p>
                             </div>
-                            {nextLevel && (
-                                <button
-                                    onClick={handleUpgrade}
-                                    disabled={money < nextLevel.upgradeCost || (gameState.realm_idx || 0) < nextLevel.minRealmIdx}
-                                    className={`flex items-center gap-2 px-3 py-1.5 rounded text-xs font-bold transition-all ${money >= nextLevel.upgradeCost && (gameState.realm_idx || 0) >= nextLevel.minRealmIdx ? 'bg-emerald-700 hover:bg-emerald-600 text-white' : 'bg-slate-800 text-slate-600 cursor-not-allowed'}`}
-                                >
-                                    <ArrowUpCircle className="w-3.5 h-3.5" />
-                                    升级 ({nextLevel.upgradeCost} 灵石)
-                                </button>
-                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                                {abode.level > 0 && gameState.playerHex && (
+                                    <button
+                                        type="button"
+                                        onClick={handleRelocate}
+                                        className="flex items-center gap-1.5 rounded-xl border border-[#BDD7E0] bg-[#EDF5F8] px-3 py-1.5 text-xs font-semibold text-[#256D85] transition-colors hover:bg-[#DFEEF3]"
+                                    >
+                                        <MapPin className="h-3.5 w-3.5" />
+                                        迁府至此格
+                                    </button>
+                                )}
+                                {nextLevel && (
+                                    <button
+                                        type="button"
+                                        onClick={handleUpgrade}
+                                        disabled={money < nextLevel.upgradeCost || (gameState.realm_idx || 0) < nextLevel.minRealmIdx}
+                                        className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                                            money >= nextLevel.upgradeCost && (gameState.realm_idx || 0) >= nextLevel.minRealmIdx
+                                                ? 'bg-[#1E6B52] text-[#FAF6EE] hover:bg-[#175541]'
+                                                : 'cursor-not-allowed border border-[#DCD2C1] bg-[#EFE9DC] text-[#8C8478]'
+                                        }`}
+                                    >
+                                        <ArrowUpCircle className="h-3.5 w-3.5" />
+                                        扩建 ({nextLevel.upgradeCost} 灵石)
+                                    </button>
+                                )}
+                            </div>
                         </div>
-                        <div className="grid grid-cols-3 gap-3 text-center">
-                            <div className="bg-slate-900/50 rounded p-2">
-                                <div className="text-[10px] text-slate-500">修炼加成</div>
-                                <div className="text-sm font-bold text-emerald-400">+{Math.round(currentLevel.cultivationBonus * 100)}%</div>
+
+                        <div className="grid grid-cols-3 gap-3 text-center font-mono tabular-nums">
+                            <div className="rounded-xl border border-[#EAE2D3] bg-[#F5EFE3] p-3">
+                                <div className="text-[11px] text-[#7A7267]">综合修炼加成</div>
+                                <div className="mt-0.5 text-base font-bold text-[#1E6B52]">+{Math.round(totalCultivationBonus * 100)}%</div>
                             </div>
-                            <div className="bg-slate-900/50 rounded p-2">
-                                <div className="text-[10px] text-slate-500">灵田上限</div>
-                                <div className="text-sm font-bold text-sky-400">{currentLevel.maxPlots} 块</div>
+                            <div className="rounded-xl border border-[#EAE2D3] bg-[#F5EFE3] p-3">
+                                <div className="text-[11px] text-[#7A7267]">灵田上限</div>
+                                <div className="mt-0.5 text-base font-bold text-[#256D85]">{currentLevel.maxPlots} 块</div>
                             </div>
-                            <div className="bg-slate-900/50 rounded p-2">
-                                <div className="text-[10px] text-slate-500">当前灵石</div>
-                                <div className="text-sm font-bold text-amber-400">{money}</div>
+                            <div className="rounded-xl border border-[#EAE2D3] bg-[#F5EFE3] p-3">
+                                <div className="text-[11px] text-[#7A7267]">当前灵石</div>
+                                <div className="mt-0.5 text-base font-bold text-[#B57B24]">{money}</div>
                             </div>
                         </div>
+
                         {nextLevel && (
-                            <div className="mt-3 flex items-center gap-2 text-[10px] text-slate-500">
-                                <ChevronRight className="w-3 h-3" />
-                                下一阶 {nextLevel.name}（修炼+{Math.round(nextLevel.cultivationBonus * 100)}%，灵田{nextLevel.maxPlots}块，需要{nextLevel.upgradeCost}灵石）
+                            <div className="mt-3 flex items-center gap-1.5 text-[11px] text-[#6E675C]">
+                                <ChevronRight className="h-3.5 w-3.5 text-[#1E6B52]" />
+                                下一阶「{nextLevel.name}」：基础修炼 +{Math.round(nextLevel.cultivationBonus * 100)}%，灵田 {nextLevel.maxPlots} 块，需 {nextLevel.upgradeCost} 灵石
                             </div>
                         )}
                     </div>
 
+                    {/* 三座洞府大阵 */}
+                    <div>
+                        <div className="mb-2.5 flex items-center gap-2 font-serif text-sm font-semibold text-[#1F2421]">
+                            <Shield className="h-4 w-4 text-[#256D85]" />
+                            洞府核心阵法
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                            {ABODE_FORMATIONS.map((def) => {
+                                const curLvl = formations[def.key] || 0;
+                                const maxed = curLvl >= def.maxLevel;
+                                const nextCost = !maxed ? (def.costs[curLvl] || 9999) : 0;
+                                const reqLevelName = ABODE_LEVELS[def.minAbodeLevel]?.name || `${def.minAbodeLevel}级`;
+                                const unlocked = abode.level >= def.minAbodeLevel;
+                                const affordable = unlocked && !maxed && money >= nextCost;
+
+                                return (
+                                    <div key={def.key} className="flex flex-col justify-between rounded-2xl border border-[#DFD7C8] bg-[#FAF6EE] p-4 shadow-sm">
+                                        <div>
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-serif text-sm font-semibold text-[#1F2421]">{def.name}</span>
+                                                <span className="rounded-full border border-[#C5DDD3] bg-[#EEF6F2] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E6B52]">
+                                                    {curLvl}/{def.maxLevel} 阶
+                                                </span>
+                                            </div>
+                                            <p className="mt-1.5 text-[11px] leading-relaxed text-[#625B51]">{def.description}</p>
+                                            <div className="mt-2 text-[11px] font-medium text-[#256D85]">{def.effectSummary}</div>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            disabled={!affordable}
+                                            onClick={() => handleUpgradeFormation(def.key)}
+                                            className={`mt-3 w-full rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+                                                maxed
+                                                    ? 'border border-[#C5DDD3] bg-[#EEF6F2] text-[#1E6B52]'
+                                                    : affordable
+                                                        ? 'bg-[#256D85] text-[#FAF6EE] hover:bg-[#1D576B]'
+                                                        : 'cursor-not-allowed border border-[#DCD2C1] bg-[#EFE9DC] text-[#8C8478]'
+                                            }`}
+                                        >
+                                            {maxed
+                                                ? '阵纹已臻圆满'
+                                                : !unlocked
+                                                    ? `需洞府「${reqLevelName}」`
+                                                    : `刻画阵纹 (${nextCost} 灵石)`}
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+
+                    {/* 灵田种植区 */}
                     {currentLevel.maxPlots > 0 && (
                         <div>
-                            <div className="text-xs text-slate-500 mb-2 font-bold flex items-center gap-2">
-                                <Sprout className="w-3.5 h-3.5" />
-                                灵田 ({abode.plots.filter(p => p.herbId).length}/{currentLevel.maxPlots})
+                            <div className="mb-2.5 flex items-center gap-2 font-serif text-sm font-semibold text-[#1F2421]">
+                                <Sprout className="h-4 w-4 text-[#1E6B52]" />
+                                灵田药圃 ({abode.plots.filter((p) => p.herbId).length}/{currentLevel.maxPlots})
                             </div>
-                            <div className="grid grid-cols-3 gap-3">
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                                 {Array.from({ length: currentLevel.maxPlots }, (_, i) => {
                                     const plot = abode.plots[i] || { herbId: null, growthMonths: 0, mature: false, mutated: false };
-                                    const seed = plot.herbId ? HERB_SEEDS.find(s => s.id === plot.herbId) : null;
+                                    const seed = plot.herbId ? HERB_SEEDS.find((s) => s.id === plot.herbId) : null;
                                     const harvestItem = seed ? ITEMS[seed.harvestItemId] : null;
                                     return (
-                                        <div key={i} className={`rounded-lg border p-3 transition-all ${selectedPlot === i ? 'border-emerald-500 bg-emerald-900/20' : plot.mature ? 'border-amber-500/50 bg-amber-900/10' : plot.herbId ? 'border-emerald-700/30 bg-slate-800/50' : 'border-slate-700/50 bg-slate-800/30 hover:border-slate-600'}`}>
+                                        <div
+                                            key={i}
+                                            className={`rounded-2xl border p-3.5 transition-all ${
+                                                selectedPlot === i
+                                                    ? 'border-[#1E6B52] bg-[#EAF3EF]'
+                                                    : plot.mature
+                                                        ? 'border-[#D4B06A] bg-[#FBF6EB]'
+                                                        : 'border-[#DFD7C8] bg-[#FAF6EE]'
+                                            }`}
+                                        >
                                             {plot.herbId && seed ? (
                                                 <div>
-                                                    <div className="flex items-center justify-between mb-1">
-                                                        <span className="text-xs font-bold text-slate-300">{seed.name}</span>
-                                                        {plot.mutated && <Sparkles className="w-3 h-3 text-amber-400" />}
+                                                    <div className="mb-1 flex items-center justify-between">
+                                                        <span className="text-xs font-semibold text-[#1F2421]">{seed.name}</span>
+                                                        {plot.mutated && <Sparkles className="h-3.5 w-3.5 text-[#B57B24]" />}
                                                     </div>
                                                     {plot.mature ? (
                                                         <div>
-                                                            <div className="text-[10px] text-amber-400 mb-2">已成熟{plot.mutated ? '（变异）' : ''}</div>
-                                                            <button onClick={() => handleHarvest(i)} className="w-full py-1.5 bg-amber-700 hover:bg-amber-600 text-white rounded text-xs font-bold flex items-center justify-center gap-1">
-                                                                <Shovel className="w-3 h-3" /> 收获 ({harvestItem?.name})
+                                                            <div className="mb-2 text-[11px] font-medium text-[#B57B24]">
+                                                                已成熟{plot.mutated ? '（灵脉变异·双倍！）' : ''}
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleHarvest(i)}
+                                                                className="flex w-full items-center justify-center gap-1 rounded-xl bg-[#B57B24] py-1.5 text-xs font-semibold text-[#FAF6EE] hover:bg-[#9D691B]"
+                                                            >
+                                                                <Shovel className="h-3.5 w-3.5" /> 收获 ({harvestItem?.name})
                                                             </button>
                                                         </div>
                                                     ) : (
                                                         <div>
-                                                            <div className="text-[10px] text-slate-500 mb-1.5">生长中 {plot.growthMonths}/{seed.growthMonths} 月</div>
-                                                            <div className="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
-                                                                <div className="h-full bg-emerald-500 rounded-full transition-all" style={{ width: `${Math.min(100, (plot.growthMonths / seed.growthMonths) * 100)}%` }} />
+                                                            <div className="mb-1.5 text-[11px] text-[#6E675C]">
+                                                                生长中 {plot.growthMonths}/{seed.growthMonths} 月
                                                             </div>
-                                                            <button onClick={() => handleClear(i)} className="mt-2 w-full py-1 bg-slate-800 hover:bg-red-900/30 text-slate-500 hover:text-red-400 rounded text-[10px] flex items-center justify-center gap-1 transition-colors">
-                                                                <Trash2 className="w-2.5 h-2.5" /> 清除
+                                                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5DDD0]">
+                                                                <div
+                                                                    className="h-full rounded-full bg-[#1E6B52] transition-all"
+                                                                    style={{ width: `${Math.min(100, (plot.growthMonths / seed.growthMonths) * 100)}%` }}
+                                                                />
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleClear(i)}
+                                                                className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg border border-[#E2DACB] bg-white py-1 text-[11px] text-[#7A7267] transition-colors hover:border-[#E5C2B8] hover:text-[#B83B2A]"
+                                                            >
+                                                                <Trash2 className="h-3 w-3" /> 铲除
                                                             </button>
                                                         </div>
                                                     )}
                                                 </div>
                                             ) : (
-                                                <button onClick={() => setSelectedPlot(selectedPlot === i ? null : i)} className="w-full text-center py-4">
-                                                    <Sprout className="w-5 h-5 text-slate-600 mx-auto mb-1" />
-                                                    <div className="text-[10px] text-slate-600">{selectedPlot === i ? '选择种子...' : '空地（点击种植）'}</div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedPlot(selectedPlot === i ? null : i)}
+                                                    className="w-full py-3 text-center"
+                                                >
+                                                    <Sprout className="mx-auto mb-1 h-5 w-5 text-[#1E6B52]" />
+                                                    <div className="text-xs font-medium text-[#5A5349]">
+                                                        {selectedPlot === i ? '在下方择一灵种...' : '空置药田（点击播种）'}
+                                                    </div>
                                                 </button>
                                             )}
                                         </div>
@@ -170,37 +316,57 @@ export const AbodePanel: React.FC<AbodePanelProps> = ({ onClose }) => {
                     )}
 
                     {selectedPlot !== null && (
-                        <div className="bg-slate-800/50 rounded-lg p-4 border border-emerald-700/30">
-                            <div className="text-xs text-slate-500 mb-2 font-bold">选择种子（消耗灵石购买）</div>
+                        <div className="rounded-2xl border border-[#C5DDD3] bg-[#FAF6EE] p-4 shadow-sm">
+                            <div className="mb-2 text-xs font-semibold text-[#1E6B52]">为第 {selectedPlot + 1} 块灵田选购灵种</div>
                             <div className="space-y-2">
-                                {availableSeeds.map(seed => {
+                                {availableSeeds.map((seed) => {
                                     const harvestItem = ITEMS[seed.harvestItemId];
                                     const canAfford = money >= seed.seedPrice;
                                     return (
-                                        <button key={seed.id} onClick={() => handlePlant(seed.id)} disabled={!canAfford} className={`w-full flex items-center gap-3 p-2.5 rounded-lg border transition-all ${canAfford ? 'border-slate-600 hover:border-emerald-500 hover:bg-emerald-900/10' : 'border-slate-700/30 opacity-50 cursor-not-allowed'}`}>
-                                            <span className="text-base">{harvestItem?.icon || '药'}</span>
-                                            <div className="flex-1 text-left">
-                                                <div className="text-xs font-bold text-slate-300">{seed.name}</div>
-                                                <div className="text-[10px] text-slate-500">{seed.growthMonths}月成熟 | 产出 {harvestItem?.name} x{seed.harvestMin}-{seed.harvestMax}</div>
+                                        <button
+                                            key={seed.id}
+                                            type="button"
+                                            onClick={() => handlePlant(seed.id)}
+                                            disabled={!canAfford}
+                                            className={`flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition-all ${
+                                                canAfford
+                                                    ? 'border-[#DFD7C8] bg-white hover:border-[#1E6B52]'
+                                                    : 'cursor-not-allowed border-[#EAE2D3] opacity-50'
+                                            }`}
+                                        >
+                                            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DFD7C8] bg-[#F5EFE3] text-sm font-semibold text-[#1E6B52]">
+                                                {harvestItem?.icon || '药'}
+                                            </span>
+                                            <div className="flex-1">
+                                                <div className="text-xs font-semibold text-[#1F2421]">{seed.name}</div>
+                                                <div className="text-[11px] text-[#6E675C]">
+                                                    {seed.growthMonths} 月成熟 | 产出 {harvestItem?.name} ×{seed.harvestMin}~{seed.harvestMax}
+                                                </div>
                                             </div>
-                                            <span className={`text-xs font-bold ${canAfford ? 'text-amber-400' : 'text-red-400'}`}>{seed.seedPrice} 灵石</span>
+                                            <span className={`font-mono text-xs font-semibold ${canAfford ? 'text-[#B57B24]' : 'text-[#B83B2A]'}`}>
+                                                {seed.seedPrice} 灵石
+                                            </span>
                                         </button>
                                     );
                                 })}
                                 {availableSeeds.length === 0 && (
-                                    <div className="flex items-center gap-2 text-xs text-slate-600 py-2">
-                                        <Lock className="w-3 h-3" /> 升级洞府以解锁更多种子。
+                                    <div className="flex items-center gap-2 py-2 text-xs text-[#7A7267]">
+                                        <Lock className="h-3.5 w-3.5" /> 提升洞府品阶后可解锁更多灵草种子。
                                     </div>
                                 )}
                             </div>
                         </div>
                     )}
 
-                    {actionMsg && <div className="bg-slate-800/50 rounded-lg p-3 border border-slate-700/50 text-xs text-slate-400">{actionMsg}</div>}
+                    {actionMsg && (
+                        <div className="rounded-xl border border-[#D4CBB8] bg-[#FAF6EE] px-4 py-3 text-xs font-medium text-[#1F2421]">
+                            {actionMsg}
+                        </div>
+                    )}
 
                     {currentLevel.maxPlots === 0 && (
-                        <div className="bg-slate-800/30 border border-dashed border-slate-700 rounded-lg p-6 text-center text-xs text-slate-500">
-                            你的洞府尚未开辟灵田。继续提升境界和洞府等级后，可开启种植功能。
+                        <div className="rounded-2xl border border-dashed border-[#D4CBB8] bg-[#FAF6EE] p-6 text-center text-xs text-[#6E675C]">
+                            你尚处于「荒野露宿」阶段。积累灵石并扩建至「简陋山洞」后，即可开垦灵田、迁址名山并修筑三座洞府大阵。
                         </div>
                     )}
                 </div>

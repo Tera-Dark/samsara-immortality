@@ -626,7 +626,7 @@ Object.assign(ITEMS, {
         statBonuses: { DEF: 85, MAX_HP: 420, MAX_MP: 180 },
         icon: '袍',
     },
-    mirror_of_returning_dawn: {
+    'mirror_of_returning_dawn': {
         id: 'mirror_of_returning_dawn',
         name: '回明宝鉴',
         type: 'EQUIPMENT',
@@ -637,6 +637,21 @@ Object.assign(ITEMS, {
         value: 20000,
         statBonuses: { MAX_MP: 360, ATK: 28, DEF: 18, SPD: 12 },
         icon: '镜',
+    },
+    'tribulation_pill': {
+        id: 'tribulation_pill',
+        name: '护心抗劫丹',
+        type: 'CONSUMABLE',
+        rarity: 'EPIC',
+        description: '专门用于大境界渡劫前的护心秘药，可于【天机·渡劫筹备】仪式中服下，镇压心魔并提升抗劫底蕴。',
+        stackable: true,
+        value: 3500,
+        effect: {
+            HP: 200,
+            MP: 120,
+            history: '你含服一枚护心抗劫丹，心府清凉，雷劫威压似乎都平缓了几分。',
+        },
+        icon: '丹',
     },
 });
 

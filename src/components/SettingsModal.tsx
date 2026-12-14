@@ -18,7 +18,7 @@ const TABS = [
 type TabId = typeof TABS[number]['id'];
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, inGame = false }) => {
-    const { settings, setVolume, setScene } = useUIStore();
+    const { settings, setVolume, setFontScale, setScene } = useUIStore();
     const [activeTab, setActiveTab] = useState<TabId>('SETTINGS');
 
     const handleReturnToMain = () => {
@@ -116,10 +116,48 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, inGame = 
                                         onChange={(event) => setVolume(parseInt(event.target.value, 10))}
                                         className="w-full cursor-pointer appearance-none rounded-lg accent-emerald-500"
                                     />
-                                    <div className="mt-2 flex justify-between text-[10px] text-slate-400">
+                                    <div className="mt-2 flex justify-between text-xs text-slate-500">
                                         <span>静音</span>
                                         <span>均衡</span>
                                         <span>最大</span>
+                                    </div>
+                                </div>
+
+                                <div className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
+                                    <div className="mb-1 flex items-center justify-between text-sm">
+                                        <span className="font-medium text-slate-800">文字清晰度与字号舒适度</span>
+                                        <span className="font-mono text-xs text-emerald-700">
+                                            {settings.fontScale === 'large' ? '大号护眼' : '标准清晰'}
+                                        </span>
+                                    </div>
+                                    <p className="mb-4 text-xs leading-relaxed text-slate-500">
+                                        全界面已切换为离线思源黑体 / 思源宋体；若在笔记本高分屏或掌机上阅读，可开启大号护眼字号。
+                                    </p>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => setFontScale('normal')}
+                                            className={`rounded-xl border px-4 py-3 text-left text-sm transition-all ${
+                                                (settings.fontScale || 'normal') === 'normal'
+                                                    ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-800'
+                                                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                                            }`}
+                                        >
+                                            <div>标准（16px）</div>
+                                            <div className="mt-0.5 text-xs text-slate-500">信息密度高，适合常规桌面</div>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setFontScale('large')}
+                                            className={`rounded-xl border px-4 py-3 text-left text-sm transition-all ${
+                                                settings.fontScale === 'large'
+                                                    ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-800'
+                                                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                                            }`}
+                                        >
+                                            <div>大号护眼（17.5px）</div>
+                                            <div className="mt-0.5 text-xs text-slate-500">舒展清晰，减少长时间阅读疲劳</div>
+                                        </button>
                                     </div>
                                 </div>
                             </div>

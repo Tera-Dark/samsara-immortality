@@ -1,56 +1,35 @@
-﻿## Design System: Xianxia Meta
+﻿# 《轮回·仙途》视觉与排版设计规范（青墨素绢·宋韵新国风）
 
-### Pattern
-- **Name:** Horizontal Scroll Journey
-- **Conversion Focus:** Immersive product discovery. High engagement. Keep navigation visible.
-28,Bento Grid Showcase,bento,  grid,  features,  modular,  apple-style,  showcase", 1. Hero, 2. Bento Grid (Key Features), 3. Detail Cards, 4. Tech Specs, 5. CTA, Floating Action Button or Bottom of Grid, Card backgrounds: #F5F5F7 or Glass. Icons: Vibrant brand colors. Text: Dark., Hover card scale (1.02), video inside cards, tilt effect, staggered reveal, Scannable value props. High information density without clutter. Mobile stack.
-29,Interactive 3D Configurator,3d,  configurator,  customizer,  interactive,  product", 1. Hero (Configurator), 2. Feature Highlight (synced), 3. Price/Specs, 4. Purchase, Inside Configurator UI + Sticky Bottom Bar, Neutral studio background. Product: Realistic materials. UI: Minimal overlay., Real-time rendering, material swap animation, camera rotate/zoom, light reflection, Increases ownership feeling. 360 view reduces return rates. Direct add-to-cart.
-30,AI-Driven Dynamic Landing,ai,  dynamic,  personalized,  adaptive,  generative", 1. Prompt/Input Hero, 2. Generated Result Preview, 3. How it Works, 4. Value Prop, Input Field (Hero) + 'Try it' Buttons, Adaptive to user input. Dark mode for compute feel. Neon accents., Typing text effects, shimmering generation loaders, morphing layouts, Immediate value demonstration. 'Show, don't tell'. Low friction start.
-- **CTA Placement:** Floating Sticky CTA or End of Horizontal Track
-- **Color Strategy:** Continuous palette transition. Chapter colors. Progress bar #000000.
-- **Sections:** 1. Intro (Vertical), 2. The Journey (Horizontal Track), 3. Detail Reveal, 4. Vertical Footer
+## 1. 核心美学定位
+**青墨素绢 · 宋韵新国风**：兼顾 Steam 长时阅读护眼体验与传统东方修仙意境。
+- **画布与沉浸外框**：青黛墨韵 (`#162229`) 用于大地图画卷与战局外框，衬托山河星轨与五行流光。
+- **阅读与信息面板**：暖白素绢 (`#F6F1E7`) 搭配墨炭正文 (`#1F2421`)，杜绝刺眼纯白与糊眼灰字。
 
-### Style
-- **Name:** Dark Mode (OLED)
-- **Keywords:** Dark theme, low light, high contrast, deep black, midnight blue, eye-friendly, OLED, night mode, power efficient
-- **Best For:** Night-mode apps, coding platforms, entertainment, eye-strain prevention, OLED devices, low-light
-- **Performance:** 鈿?Excellent | **Accessibility:** 鉁?WCAG AAA
+## 2. 统一色板（Design Tokens）
+| 语义 | Token | 色值 | 用途 |
+| :--- | :--- | :--- | :--- |
+| 素绢主底 | `--color-void` | `#F6F1E7` | 页面、阅读卷轴与基础容器背景 |
+| 古籍次底 | `--color-ink` | `#EFE8D8` | 次级面板、分区表头、列表衬底 |
+| 青黛深框 | `--color-ink-deep` | `#162229` | 大地图画布、秘境/战斗沉浸场景底 |
+| 墨炭主字 | `--color-text-main` | `#1F2421` | 正文、标题与关键状态文本（对比度 > 9:1） |
+| 灰墨次字 | `--color-text-muted` | `#525B56` | 说明描述、时间标尺、次级标签 |
+| 玉青主色 | `--color-jade` | `#1E6B52` | 主行动、生机气血、突破正向反馈 |
+| 古铜鎏金 | `--color-gold` | `#B57B24` | 奇遇、道行境界、法宝与轮回点 |
+| 天缥灵气 | `--color-sky` | `#256D85` | 灵力、神识探查、悟性成长 |
+| 朱砂印红 | `--color-rose` | `#B83B2A` | 险境预警、攻击伤害、破罡与印章 |
 
-### Colors
-| Role | Hex |
-|------|-----|
-| Primary | #1E293B |
-| Secondary | #334155 |
-| CTA | #22C55E |
-| Background | #0F172A |
-| Text | #F8FAFC |
+## 3. 离线三层清晰字体体系（禁止外网字库）
+所有字体均通过 `@fontsource/*` 离线打包至应用内：
+1. **L1 交互与正文 (`--font-sans`)**：`Noto Sans SC`（400 / 500 / 700）+ `Microsoft YaHei UI`
+   - 用于按钮、属性面板、技能说明、日志流、悬停提示。正文 `>= 14px`，辅助标签 `>= 12px`。
+2. **L2 典雅叙事与常规标题 (`--font-serif`)**：`Noto Serif SC`（500 / 700）
+   - 用于奇遇事件文本、功法/宗门/命格卡片标题，笔画工整不连笔。
+3. **L3 书法展示 (`--font-display`)**：`Ma Shan Zheng`
+   - **严格隔离**：仅限 `>= 32px` 的主页面大标题、突破横幅与印章点缀，严禁用于小字号卡片或正文。
+4. **L4 等宽数字 (`--font-mono`)**：`JetBrains Mono`（强制 `tabular-nums`）
+   - 用于年份、寿元、灵石、回合伤害与属性数值。
 
-*Notes: Dark tech + status green*
-
-### Typography
-- **Heading:** Bodoni Moda
-- **Body:** Jost
-- **Mood:** luxury, minimalist, high-end, sophisticated, refined, premium
-- **Best For:** Luxury minimalist brands, high-end fashion, premium products
-- **Google Fonts:** https://fonts.google.com/share?selection.family=Bodoni+Moda:wght@400;500;600;700|Jost:wght@300;400;500;600;700
-- **CSS Import:**
-```css
-@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@400;500;600;700&family=Jost:wght@300;400;500;600;700&display=swap');
-```
-
-### Key Effects
-Minimal glow (text-shadow: 0 0 10px), dark-to-light transitions, low white emission, high readability, visible focus
-
-### Avoid (Anti-patterns)
-- Generic tech design
-- No viz
-
-### Pre-Delivery Checklist
-- [ ] No emojis as icons (use SVG: Heroicons/Lucide)
-- [ ] cursor-pointer on all clickable elements
-- [ ] Hover states with smooth transitions (150-300ms)
-- [ ] Light mode: text contrast 4.5:1 minimum
-- [ ] Focus states visible for keyboard nav
-- [ ] prefers-reduced-motion respected
-- [ ] Responsive: 375px, 768px, 1024px, 1440px
-
+## 4. 排版禁令
+- 禁止使用 `-webkit-text-stroke` 对中小号汉字强行描边（已全面清理 `.text-outlined*`）。
+- 禁止使用 `fonts.googleapis.com` 外部在线字体链接。
+- 设置面板内必须保持「标准 (`16px`) / 大号护眼 (`17.5px`)」字号切换可用。

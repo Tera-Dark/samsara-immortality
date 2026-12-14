@@ -19,6 +19,8 @@ export interface AlchemyRecipe {
     proficiencyGain: number;
     /** 耗时（天） */
     timeCostDays: number;
+    /** 分类：丹药或战符 */
+    category?: 'PILL' | 'TALISMAN';
 }
 
 /** 丹药品质（由炼丹判定产出） */
@@ -180,5 +182,55 @@ export const ALCHEMY_RECIPES: AlchemyRecipe[] = [
         minRealmIdx: 3,
         proficiencyGain: 80,
         timeCostDays: 30,
+    },
+    // ─── M4 丹符耦合：战斗符箓与渡劫秘丹 ───
+    {
+        id: 'RECIPE_TALISMAN_ARMOR',
+        name: '玄甲护身符方',
+        description: '以灵草汁液混合妖血朱砂绘成金刚战符，可在斗法时立刻加持高额真元护盾。',
+        materials: [
+            { itemId: 'spirit_herb', count: 2 },
+            { itemId: 'iron', count: 1 },
+        ],
+        resultItemId: 'talisman_armor',
+        resultCount: 2,
+        difficulty: 20,
+        minRealmIdx: 1,
+        proficiencyGain: 12,
+        timeCostDays: 6,
+        category: 'TALISMAN',
+    },
+    {
+        id: 'RECIPE_TALISMAN_BREAK',
+        name: '太乙破罡符方',
+        description: '凝金火灵纹于符纸之上，战斗中祭出可无视灵珠直击敌方 2 层护体灵罡。',
+        materials: [
+            { itemId: 'spirit_herb', count: 2 },
+            { itemId: 'fire_seed', count: 1 },
+        ],
+        resultItemId: 'talisman_speed',
+        resultCount: 2,
+        difficulty: 28,
+        minRealmIdx: 1,
+        proficiencyGain: 15,
+        timeCostDays: 8,
+        category: 'TALISMAN',
+    },
+    {
+        id: 'RECIPE_TRIBULATION_PILL',
+        name: '护心抗劫丹方',
+        description: '采集万年冰莲与黄精文火温炼七七四十九时，渡劫前服之可平息心魔雷煞。',
+        materials: [
+            { itemId: 'century_ginseng', count: 2 },
+            { itemId: 'ice_lotus', count: 1 },
+            { itemId: 'beast_blood', count: 1 },
+        ],
+        resultItemId: 'tribulation_pill',
+        resultCount: 1,
+        difficulty: 65,
+        minRealmIdx: 2,
+        proficiencyGain: 45,
+        timeCostDays: 24,
+        category: 'PILL',
     },
 ];

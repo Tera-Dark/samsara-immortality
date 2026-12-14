@@ -16,6 +16,11 @@ function App() {
   // UI Store
   const scene = useUIStore(s => s.scene);
   const showCharacterSheet = useUIStore(s => s.showCharacterSheet);
+  const fontScale = useUIStore(s => s.settings.fontScale || 'normal');
+
+  React.useEffect(() => {
+    document.documentElement.dataset.fontScale = fontScale;
+  }, [fontScale]);
 
   // 编辑器模式切换
   const [isEditorMode, setIsEditorMode] = useState(false);

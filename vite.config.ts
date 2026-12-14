@@ -15,7 +15,6 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return
 
-          if (id.includes('react-json-view')) return 'json-view'
           if (id.includes('framer-motion')) return 'motion'
           if (id.includes('lucide-react')) return 'icons'
           if (id.includes('zustand')) return 'state'

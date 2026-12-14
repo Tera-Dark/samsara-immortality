@@ -13,6 +13,7 @@ import { checkStoryFactionEvents } from '../../modules/xianxia/data/events/story
 import { checkAffinityEvents } from '../../modules/xianxia/data/events/events_affinity';
 import { checkSpecialNpcEvents } from '../../modules/xianxia/data/events/specialNpcEvents';
 import { checkExplorationChainEvents } from '../../modules/xianxia/data/events/explorationChainEvents';
+import { CausalitySystem } from './CausalitySystem';
 
 export class EventSystem {
     static findEvent(engine: GameEngine, context?: { action?: string }): GameEvent | null {
@@ -62,6 +63,12 @@ export class EventSystem {
         const affinityEvent = checkAffinityEvents(engine);
         if (affinityEvent) {
             return affinityEvent;
+        }
+
+        // 8.5 M4 因果记忆簿动态导演回调
+        const causalityEvent = CausalitySystem.evaluateDirectorEvent(engine, context);
+        if (causalityEvent) {
+            return causalityEvent;
         }
 
         // 9. Filter candidates using unified V2 Condition System

@@ -49,9 +49,63 @@ export interface PlotState {
     mutated: boolean;
 }
 
+export interface AbodeFormations {
+    spiritGather: number;
+    alchemyFurnace: number;
+    guardianArray: number;
+}
+
+export type AbodeFormationKey = keyof AbodeFormations;
+
+export interface AbodeFormationDef {
+    key: AbodeFormationKey;
+    name: string;
+    description: string;
+    effectSummary: string;
+    maxLevel: number;
+    minAbodeLevel: number;
+    costs: number[]; // Level 1, 2, 3 upgrade costs
+}
+
+export const ABODE_FORMATIONS: AbodeFormationDef[] = [
+    {
+        key: 'spiritGather',
+        name: '聚灵大阵',
+        description: '接引八方游离灵气的阵盘，阵纹越深，打坐吞吐效率越高。',
+        effectSummary: '每级额外提供 +12% 修炼速度',
+        maxLevel: 3,
+        minAbodeLevel: 1,
+        costs: [120, 480, 1800],
+    },
+    {
+        key: 'alchemyFurnace',
+        name: '地火丹房',
+        description: '引地肺火脉入炉温养药性，显著稳固成丹率与极品出丹几率。',
+        effectSummary: '每级 +8% 炼丹/制符成功率，+5% 极品率',
+        maxLevel: 3,
+        minAbodeLevel: 1,
+        costs: [150, 560, 2000],
+    },
+    {
+        key: 'guardianArray',
+        name: '护山大阵',
+        description: '集御敌与避雷为一体的重阵，渡劫或遇强敌时可护持本命元神。',
+        effectSummary: '每级削减雷劫 12% 攻势，渡劫筹备 +25 底蕴并赐开战护盾',
+        maxLevel: 3,
+        minAbodeLevel: 2,
+        costs: [260, 900, 3200],
+    },
+];
+
 export interface AbodeState {
     level: number;
     plots: PlotState[];
+    name?: string;
+    locationZhouId?: string;
+    locationCoord?: { q: number; r: number };
+    locationSpiritMultiplier?: number;
+    formations?: AbodeFormations;
+    resources?: Record<string, number>;
 }
 
 // ─── 洞府等级数据 ───

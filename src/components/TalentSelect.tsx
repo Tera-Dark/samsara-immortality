@@ -25,7 +25,7 @@ export const TalentSelect = () => {
                 <div className="text-xs font-mono text-emerald-500 tracking-[0.5em] uppercase opacity-60">
                     逆天改命
                 </div>
-                <h2 className="text-5xl font-serif font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-500 tracking-widest" style={{ fontFamily: '"Ma Shan Zheng", serif' }}>
+                <h2 className="text-5xl font-display font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-500 tracking-widest">
                     先天命格
                 </h2>
                 <div className="w-24 h-1 bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent mt-4"></div>
@@ -33,7 +33,7 @@ export const TalentSelect = () => {
 
             {/* Counter */}
             <div className="shrink-0 flex justify-center items-baseline gap-2 mb-6 z-10">
-                <span className="text-xs text-slate-500 font-mono tracking-widest uppercase text-outlined">已选命格</span>
+                <span className="text-xs text-slate-500 font-mono tracking-widest uppercase">已选命格</span>
                 <span className={`text-xl font-mono font-bold transition-colors duration-300 ${canConfirm ? 'text-emerald-400' : 'text-slate-500'}`}>
                     {selectedTalentIds.length}
                 </span>
@@ -60,7 +60,7 @@ export const TalentSelect = () => {
                 {/* Back Button */}
                 <button
                     onClick={() => useUIStore.getState().setScene('MENU')}
-                    className="pointer-events-auto flex items-center gap-2 px-6 py-2 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:border-slate-400 hover:shadow-md transition-all duration-300 backdrop-blur-md group text-outlined"
+                    className="pointer-events-auto flex items-center gap-2 px-6 py-2 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:border-slate-400 hover:shadow-md transition-all duration-300 backdrop-blur-md group"
                 >
                     <span className="group-hover:-translate-x-1 transition-transform">←</span>
                     <span className="text-sm font-mono tracking-widest">重返轮回</span>

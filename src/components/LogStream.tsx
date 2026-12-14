@@ -3,6 +3,7 @@ import type { FC } from 'react';
 
 interface LogStreamProps {
     logs: string[];
+    compact?: boolean;
 }
 
 const ITEM_KEYWORDS = [
@@ -30,7 +31,7 @@ function getLogTone(log: string) {
     return 'text-slate-600';
 }
 
-export const LogStream: FC<LogStreamProps> = ({ logs }) => {
+export const LogStream: FC<LogStreamProps> = ({ logs, compact = false }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [displayCount, setDisplayCount] = useState(100);
     const previousLogCountRef = useRef(logs.length);
@@ -54,19 +55,19 @@ export const LogStream: FC<LogStreamProps> = ({ logs }) => {
     const visibleLogs = logs.slice(-displayCount);
 
     return (
-        <div ref={containerRef} className="h-full min-h-0 overflow-y-auto p-3 custom-scrollbar">
+        <div ref={containerRef} className={`h-full min-h-0 overflow-y-auto custom-scrollbar ${compact ? 'p-2.5' : 'p-3'}`}>
             {hasMore && (
                 <div className="sticky top-0 z-10 flex justify-center pb-2">
                     <button
                         onClick={() => setDisplayCount((count) => Math.min(count + 100, logs.length))}
-                        className="rounded-full border border-slate-200 bg-white/95 px-4 py-1.5 text-xs text-slate-500 shadow-sm transition-colors hover:text-emerald-600"
+                        className="rounded-full border border-stone-300 bg-[#FAF6EE]/95 px-3 py-1 text-xs text-stone-600 shadow-sm transition-colors hover:text-[#1E6B52]"
                     >
                         加载更早日志 (+100)
                     </button>
                 </div>
             )}
 
-            <div className="space-y-3">
+            <div className={compact ? 'space-y-1.5' : 'space-y-3'}>
                 {visibleLogs.map((log, index) => {
                     const actualIndex = logs.length - visibleLogs.length + index;
                     const toneClass = getLogTone(log);
@@ -96,13 +97,36 @@ export const LogStream: FC<LogStreamProps> = ({ logs }) => {
                     }
 
                     return (
-                        <div key={actualIndex} className={`flex items-start gap-3 rounded-2xl border border-transparent px-2 py-1.5 ${toneClass}`}>
-                            <span className="mt-0.5 w-10 shrink-0 select-none text-right font-mono text-xs opacity-25">{actualIndex + 1}</span>
-                            {timestamp && <span className="mt-0.5 shrink-0 whitespace-nowrap font-mono text-xs text-emerald-700">{timestamp}</span>}
-                            <div className="flex-1">
-                                <div className="break-words text-sm leading-7 md:text-[15px]">{mainText}</div>
-                                {statChanges.length > 0 && <div className="mt-1 text-xs italic text-violet-600/80">属性变动: {statChanges.join('、')}</div>}
-                                {itemChanges.length > 0 && <div className="mt-1 text-xs italic text-amber-600/80">物品变动: {itemChanges.join('、')}</div>}
+                        <div
+                            key={actualIndex}
+                            className={`flex items-start rounded-xl border border-transparent ${
+                                compact ? 'gap-2 px-1.5 py-0.5' : 'gap-3 px-2 py-1.5'
+                            } ${toneClass}`}
+                        >
+                            {!compact && (
+                                <span className="mt-0.5 w-9 shrink-0 select-none text-right font-mono text-xs text-stone-400">
+                                    {actualIndex + 1}
+                                </span>
+                            )}
+                            {timestamp && (
+                                <span className={`mt-0.5 shrink-0 whitespace-nowrap font-mono text-[#1E6B52] ${compact ? 'text-[11px]' : 'text-xs'}`}>
+                                    {timestamp}
+                                </span>
+                            )}
+                            <div className="min-w-0 flex-1">
+                                <div className={`break-words text-[#1F2421] ${compact ? 'text-xs leading-5' : 'text-sm leading-7 md:text-[15px]'}`}>
+                                    {mainText}
+                                </div>
+                                {statChanges.length > 0 && (
+                                    <div className={`mt-0.5 text-violet-700/90 ${compact ? 'text-[11px]' : 'text-xs'}`}>
+                                        属性: {statChanges.join('、')}
+                                    </div>
+                                )}
+                                {itemChanges.length > 0 && (
+                                    <div className={`mt-0.5 text-amber-700 ${compact ? 'text-[11px]' : 'text-xs'}`}>
+                                        获得: {itemChanges.join('、')}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     );

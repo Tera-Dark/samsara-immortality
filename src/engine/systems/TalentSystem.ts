@@ -2,6 +2,8 @@ import { GameEngine } from '../GameEngine';
 import type { FortuneBuff } from '../../types';
 import { ConditionMatcher } from '../../utils/ConditionMatcher';
 import { CultivationSystem } from './CultivationSystem';
+import { EconomySystem } from './EconomySystem';
+import { AbodeSystem } from './AbodeSystem';
 import { TEXT_CONSTANTS } from '../../data/rules';
 
 export class TalentSystem {
@@ -48,11 +50,16 @@ export class TalentSystem {
                     for (const [k, v] of Object.entries(mod.resource)) {
                         if (v === undefined) continue;
                         if (k === 'SPIRIT_STONES') {
-                            engine.state.attributes.MONEY = (engine.state.attributes.MONEY || 0) + v;
+                            EconomySystem.addSpiritStones(engine, v, 'TALENT_MODIFIER');
                             changes.push(`灵石 +${v}`);
                             triggeredAny = true;
                         } else {
-                            engine.state.home.resources[k] = (engine.state.home.resources[k] || 0) + v;
+                            const abode = AbodeSystem.getAbodeState(engine);
+                            if (!abode.resources) abode.resources = {};
+                            abode.resources[k] = (abode.resources[k] || 0) + v;
+                            if (engine.state.home?.resources) {
+                                engine.state.home.resources[k] = (engine.state.home.resources[k] || 0) + v;
+                            }
                             triggeredAny = true;
                         }
                     }

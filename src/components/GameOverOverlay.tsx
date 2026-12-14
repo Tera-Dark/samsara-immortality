@@ -64,7 +64,7 @@ export const GameOverOverlay = () => {
                     <div className="text-sm font-mono tracking-[0.5em] text-slate-500 mb-4">
                         道消身死
                     </div>
-                    <h1 className="text-5xl font-serif font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-200 to-slate-500 tracking-widest text-outlined-strong">
+                    <h1 className="text-5xl font-display font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-200 to-slate-500 tracking-widest">
                         轮回流转
                     </h1>
                 </div>

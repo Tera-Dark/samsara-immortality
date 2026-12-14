@@ -1,5 +1,5 @@
 import type { GameEngine } from '../GameEngine';
-import { SECTS, type SectData, type SectState } from '../../data/sects';
+import { SECTS, buildSectDataFromWorldSect, type SectData, type SectState } from '../../data/sects';
 import { ITEMS } from '../../data/items';
 import { InventorySystem } from './InventorySystem';
 import { getSectBondAssist } from '../../utils/socialUtils';
@@ -19,16 +19,27 @@ export class SectSystem {
         engine.state.sect = state?.id || null;
     }
 
-    static getSectData(sectId: string): SectData | undefined {
+    /**
+     * 唯一真相源：优先从当前世界实体 world.sects 查找并构建宗门数据；仅当世界未初始化时回退静态模板
+     */
+    static getSectData(sectId: string, engine?: GameEngine): SectData | undefined {
+        const worldSect = engine?.state.world?.sects?.find((s) => s.id === sectId);
+        if (worldSect) {
+            return buildSectDataFromWorldSect(worldSect);
+        }
         return SECTS.find((sect) => sect.id === sectId);
     }
 
-    static getAllSects(): SectData[] {
+    static getAllSects(engine?: GameEngine): SectData[] {
+        const worldSects = engine?.state.world?.sects;
+        if (worldSects && worldSects.length > 0) {
+            return worldSects.map((sect) => buildSectDataFromWorldSect(sect));
+        }
         return SECTS;
     }
 
     static canJoin(engine: GameEngine, sectId: string): { canDo: boolean; reasons: string[] } {
-        const sect = this.getSectData(sectId);
+        const sect = this.getSectData(sectId, engine);
         if (!sect) return { canDo: false, reasons: ['宗门不存在。'] };
 
         const currentSect = this.getSectState(engine);
@@ -60,7 +71,7 @@ export class SectSystem {
             return { success: false, message: `入门失败：${check.reasons.join('；')}` };
         }
 
-        const sect = this.getSectData(sectId)!;
+        const sect = this.getSectData(sectId, engine)!;
         const state: SectState = {
             id: sectId,
             contribution: 0,
@@ -70,6 +81,7 @@ export class SectSystem {
         };
 
         this.setSectState(engine, state);
+        engine.eventBus?.emit({ type: 'SECT_CHANGED', sectId, action: 'JOIN' });
 
         const logMsg = `${engine.getTimeStr()}【宗门】你正式加入了 ${sect.name}，身份为${sect.ranks[0].title}。`;
         engine.state.history.push(logMsg);
@@ -82,8 +94,9 @@ export class SectSystem {
             return { success: false, message: '你当前并未加入任何宗门。' };
         }
 
-        const sect = this.getSectData(sectState.id);
+        const sect = this.getSectData(sectState.id, engine);
         this.setSectState(engine, null);
+        engine.eventBus?.emit({ type: 'SECT_CHANGED', sectId: null, action: 'LEAVE' });
 
         const logMsg = `${engine.getTimeStr()}【宗门】你离开了 ${sect?.name || '原宗门'}，贡献随之清零。`;
         engine.state.history.push(logMsg);
@@ -100,7 +113,7 @@ export class SectSystem {
             return { success: false, message: '本月已执行过宗门任务，下个月再来。' };
         }
 
-        const sect = this.getSectData(sectState.id);
+        const sect = this.getSectData(sectState.id, engine);
         if (!sect) return { success: false, message: '宗门数据异常。' };
 
         const mission = sect.missions.find((item) => item.id === missionId);
@@ -125,28 +138,31 @@ export class SectSystem {
             const failHint = bondAssist
                 ? ` ${((bondAssist.npc.relationships || []).includes('DAO_PARTNER')) ? '道侣' : '义亲'} ${bondAssist.npc.name} 已尽力周旋，但此行仍差了些运数。`
                 : '';
-            const logMsg = `${timeStr}【宗门】任务「${mission.name}」执行失败。${failHint}`;
+            const logMsg = `${timeStr}【宗门任务】执行「${mission.name}」时遇到意外，任务未能圆满完成。${failHint}`;
             engine.state.history.push(logMsg);
+            engine.eventBus?.emit({ type: 'SECT_CHANGED', sectId: sectState.id, action: 'MISSION' });
             return { success: false, message: logMsg };
         }
 
         const contributionGain = mission.contributionReward + (bondAssist?.contributionBonus || 0);
         sectState.contribution += contributionGain;
-        engine.state.attributes.MONEY = (engine.state.attributes.MONEY || 0) + mission.moneyReward;
+        InventorySystem.addSpiritStones(engine, mission.moneyReward);
 
         let lootMsg = '';
         if (mission.lootItemId && mission.lootChance && Math.random() < mission.lootChance) {
             InventorySystem.addItem(engine, mission.lootItemId, 1);
             const itemDef = ITEMS[mission.lootItemId];
-            lootMsg = `\n额外获得：${itemDef?.name || mission.lootItemId} x1`;
+            lootMsg = `、额外获得 ${itemDef?.name || mission.lootItemId} x1`;
         }
 
-        const bondMsg = bondAssist
-            ? `\n${(bondAssist.npc.relationships || []).includes('DAO_PARTNER') ? '道侣' : '义亲'} ${bondAssist.npc.name} 暗中照拂，额外贡献 +${bondAssist.contributionBonus}`
+        const assistMsg = bondAssist
+            ? `（${((bondAssist.npc.relationships || []).includes('DAO_PARTNER')) ? '道侣' : '义亲'} ${bondAssist.npc.name} 暗中相助，贡献额外 +${bondAssist.contributionBonus}）`
             : '';
+
         const promotionMsg = this.checkPromotion(engine, sectState, sect);
-        const logMsg = `${timeStr}【宗门】任务「${mission.name}」完成。贡献 +${contributionGain}，灵石 +${mission.moneyReward}${lootMsg}${bondMsg}${promotionMsg}`;
+        const logMsg = `${timeStr}【宗门任务】圆满完成「${mission.name}」：贡献 +${contributionGain}、灵石 +${mission.moneyReward}${lootMsg}。${assistMsg}${promotionMsg}`;
         engine.state.history.push(logMsg);
+        engine.eventBus?.emit({ type: 'SECT_CHANGED', sectId: sectState.id, action: 'MISSION' });
 
         return { success: true, message: logMsg };
     }
@@ -157,11 +173,9 @@ export class SectSystem {
 
         if (sectState.contribution >= nextRank.minContribution) {
             sectState.rankIdx += 1;
-            const msg = `\n${engine.getTimeStr()}【宗门】恭喜，你已晋升为 ${nextRank.title}。${nextRank.benefits}`;
-            engine.state.history.push(msg);
-            return msg;
+            engine.eventBus?.emit({ type: 'SECT_CHANGED', sectId: sectState.id, action: 'PROMOTE' });
+            return `\n【晋升】你在 ${sect.name} 中晋升为「${nextRank.title}」。`;
         }
-
         return '';
     }
 
@@ -171,12 +185,12 @@ export class SectSystem {
             return { success: false, message: '你尚未加入任何宗门。' };
         }
 
-        const sect = this.getSectData(sectState.id);
+        const sect = this.getSectData(sectState.id, engine);
         if (!sect) return { success: false, message: '宗门数据异常。' };
 
         const shopItem = sect.shopItems.find((item) => item.itemId === itemId);
         if (!shopItem) {
-            return { success: false, message: '该物品不在宗门商店中。' };
+            return { success: false, message: '该物品不在宗门宝库清单中。' };
         }
 
         if (sectState.contribution < shopItem.contributionCost) {
@@ -190,8 +204,9 @@ export class SectSystem {
         InventorySystem.addItem(engine, itemId, 1);
 
         const itemDef = ITEMS[itemId];
-        const logMsg = `${engine.getTimeStr()}【宗门】你消耗 ${shopItem.contributionCost} 贡献点兑换了 ${itemDef?.name || itemId} x1。`;
+        const logMsg = `${engine.getTimeStr()}【宗门兑换】消耗 ${shopItem.contributionCost} 贡献，兑换了「${itemDef?.name || itemId}」。`;
         engine.state.history.push(logMsg);
+        engine.eventBus?.emit({ type: 'SECT_CHANGED', sectId: sectState.id, action: 'EXCHANGE' });
 
         return { success: true, message: logMsg };
     }
@@ -206,8 +221,8 @@ export class SectSystem {
     static getCurrentRankTitle(engine: GameEngine): string {
         const sectState = this.getSectState(engine);
         if (!sectState) return '散修';
-        const sect = this.getSectData(sectState.id);
-        if (!sect) return '散修';
+        const sect = this.getSectData(sectState.id, engine);
+        if (!sect) return '弟子';
         return sect.ranks[sectState.rankIdx]?.title || '散修';
     }
 }

@@ -3,12 +3,12 @@
  */
 
 import type { GameEngine } from '../GameEngine';
-import { REALMS } from '../../types';
 import type { GameEvent } from '../../types';
 import type { CombatEntity, CombatState } from '../../types/combat';
 import type { Location, Region } from '../../types/worldTypes';
 import { ITEMS, LOOT_TABLES } from '../../data/items';
 import { InventorySystem } from './InventorySystem';
+import { SectSystem } from './SectSystem';
 
 interface TravelActionResult {
     success: boolean;
@@ -34,7 +34,7 @@ export class TravelSystem {
 
         if (engine.state.realm_idx >= 4 && Math.random() < 0.3) {
             InventorySystem.addItem(engine, 'pure_spirit_stone', 1);
-            bonus.push('涓婂搧鐏电煶 x1');
+            bonus.push(`${ITEMS.pure_spirit_stone?.name || '上品灵石'} x1`);
         }
 
         if (engine.state.realm_idx >= 5 && Math.random() < 0.24) {
@@ -163,29 +163,31 @@ export class TravelSystem {
             if (location) return location;
         }
 
+        const hexWorld = engine.state.world.hexWorld;
+        if (hexWorld) {
+            for (const zhou of Object.values(hexWorld.zhous)) {
+                for (const tile of Object.values(zhou.tiles)) {
+                    if (tile.poi && (tile.poi.id === id || tile.poi.locationId === id) && tile.poi.type !== 'PORTAL') {
+                        return {
+                            id: tile.poi.id,
+                            name: tile.poi.name,
+                            type: tile.poi.type as Location['type'],
+                            description: tile.poi.description,
+                            coord: { x: tile.q, y: tile.r },
+                            regionId: tile.regionId || zhou.id,
+                            sectAffiliation: tile.poi.sectId,
+                            associatedSectId: tile.poi.sectId,
+                        };
+                    }
+                }
+            }
+        }
+
         return null;
     }
 
     static joinSect(engine: GameEngine, sectId: string): { success: boolean; message: string } {
-        if (engine.state.sect) {
-            return { success: false, message: '你已有所属宗门，不能重复拜入。' };
-        }
-
-        const sect = engine.state.world.sects.find((item) => item.id === sectId);
-        if (!sect) {
-            return { success: false, message: '宗门不存在。' };
-        }
-
-        const requiredRealm = sect.entryRealmRequirement || 0;
-        if (engine.state.realm_idx < requiredRealm) {
-            return { success: false, message: `境界不足，至少需要达到 ${REALMS[requiredRealm]} 才能入门。` };
-        }
-
-        engine.state.sect = sect.id;
-
-        const message = `你通过了考核，拜入 ${sect.name}，成为一名外门弟子。`;
-        engine.state.history.push(`${engine.getTimeStr()} ${message}`);
-        return { success: true, message };
+        return SectSystem.joinSect(engine, sectId);
     }
 
     static calculateTravelDays(engine: GameEngine, targetId: string): number {

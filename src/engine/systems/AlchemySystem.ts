@@ -10,6 +10,9 @@ import type { GameEngine } from '../GameEngine';
 import { ALCHEMY_RECIPES, type AlchemyRecipe, type PillQuality, PILL_QUALITY_LABELS } from '../../data/alchemy';
 import { ITEMS } from '../../data/items';
 import { InventorySystem } from './InventorySystem';
+import { AbodeSystem } from './AbodeSystem';
+import { WorldSimSystem } from './WorldSimSystem';
+import { CausalitySystem } from './CausalitySystem';
 
 export interface AlchemyResult {
     success: boolean;
@@ -67,11 +70,13 @@ export class AlchemySystem {
         const luck = engine.state.attributes.LUCK || 0;
         const proficiency = engine.state.attributes.ALCHEMY_PROF || 0;
 
+        const abodeBonus = AbodeSystem.getAlchemyBonuses(engine).successBonus;
+        const phenBonus = WorldSimSystem.getAlchemyPhenomenonBonus(engine);
         const power = mnd * 2 + int * 1.5 + luck + proficiency * 0.5;
-        let rate = power / (recipe.difficulty * 2);
+        let rate = power / (recipe.difficulty * 2) + abodeBonus + phenBonus;
 
         // Clamp
-        rate = Math.max(0.05, Math.min(0.95, rate));
+        rate = Math.max(0.05, Math.min(0.96, rate));
         return rate;
     }
 
@@ -86,9 +91,10 @@ export class AlchemySystem {
 
         // 品质点数 = (LUCK + MND/2 + 熟练度/3) 对抗 difficulty
         const qualityScore = (luck + mnd / 2 + proficiency / 3) / recipe.difficulty;
+        const perfectBonus = AbodeSystem.getAlchemyBonuses(engine).perfectBonus;
         const roll = Math.random();
 
-        if (roll < 0.02 + qualityScore * 0.08) {
+        if (roll < 0.02 + qualityScore * 0.08 + perfectBonus) {
             return 'PERFECT'; // ~2-10% 概率
         } else if (roll < 0.15 + qualityScore * 0.2) {
             return 'GOOD';    // ~15-35% 概率
@@ -153,6 +159,16 @@ export class AlchemySystem {
         const timeStr = engine.getTimeStr();
         const logMsg = `${timeStr}【炼丹】炼制「${recipe.name}」成功！出丹品质：${qualityLabel}。获得 ${pillName} x${finalCount}`;
         engine.state.history.push(logMsg);
+
+        if (quality === 'PERFECT') {
+            CausalitySystem.record(engine, {
+                tag: `perfect_pill_${recipe.resultItemId}`,
+                title: `极品${pillName}名动四方`,
+                detail: `你在炉中炼出极品【${pillName}】，丹香四溢，引来同道暗中留意求丹之缘。`,
+                category: 'BOON',
+                weight: 3,
+            });
+        }
 
         return {
             success: true,

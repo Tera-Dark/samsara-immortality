@@ -8,6 +8,7 @@ import { EventSystem } from './EventSystem';
 import { AbodeSystem } from './AbodeSystem';
 import { SectSystem } from './SectSystem';
 import { AchievementSystem } from './AchievementSystem';
+import { WorldSimSystem } from './WorldSimSystem';
 
 export class TimeSystem {
     static advanceTime(engine: GameEngine, monthsPassed: number, context?: { action?: string }, daysPassed: number = 0): { event: GameEvent | null; message?: string, combat?: { enemy: Partial<CombatEntity>, type: CombatState['type'] } } {
@@ -41,6 +42,7 @@ export class TimeSystem {
         // [NEW] 宗门任务月度重置
         if (totalMonthsPassed > 0) {
             SectSystem.monthlyReset(engine);
+            WorldSimSystem.tick(engine, totalMonthsPassed);
         }
 
         // [NEW] 成就检测
@@ -61,7 +63,7 @@ export class TimeSystem {
             const baseGain = 10 * totalMonthsPassed;
             const multi = 1 + (engine.state.attributes.POT || 0) * 0.05 + (engine.state.attributes.INT || 0) * 0.02;
             const rootSpeed = engine.state.cultivationSpeedMultiplier || 1.0;
-            const abodeBonus = 1 + AbodeSystem.getCultivationBonus(engine);
+            const abodeBonus = 1 + AbodeSystem.getCultivationBonus(engine) + WorldSimSystem.getCultivationPhenomenonBonus(engine);
             const realmBonus = 1 + Math.max(0, engine.state.realm_idx - 1) * 0.16;
             engine.state.exp += Math.floor(baseGain * multi * rootSpeed * abodeBonus * realmBonus);
             if (engine.state.exp > engine.state.maxExp) {

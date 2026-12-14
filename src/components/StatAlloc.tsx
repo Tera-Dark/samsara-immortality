@@ -36,7 +36,7 @@ export const StatAlloc = () => {
                 <div className="text-xs font-mono text-sky-500 tracking-[0.5em] uppercase opacity-60">
                     先天造化
                 </div>
-                <h2 className="text-5xl font-serif font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-500 tracking-widest" style={{ fontFamily: '"Ma Shan Zheng", serif' }}>
+                <h2 className="text-5xl font-display font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-500 tracking-widest">
                     属性分配
                 </h2>
             </div>
@@ -76,7 +76,7 @@ export const StatAlloc = () => {
                                 {/* Info & Bar */}
                                 <div className="flex-1">
                                     <div className="flex justify-between items-baseline mb-2">
-                                        <span className="text-lg font-serif font-bold text-slate-700 tracking-widest text-outlined-strong shrink-0 whitespace-nowrap">{stat.name}</span>
+                                        <span className="text-lg font-serif font-bold text-slate-700 tracking-widest shrink-0 whitespace-nowrap">{stat.name}</span>
                                         <span className="text-sm text-slate-500 ml-4 leading-relaxed">{stat.description}</span>
                                     </div>
                                     <div className="h-2 bg-slate-50 rounded-full overflow-hidden border border-slate-200 relative">
@@ -114,7 +114,7 @@ export const StatAlloc = () => {
                 {/* Back Button */}
                 <button
                     onClick={() => useUIStore.getState().setScene('TALENT')}
-                    className="pointer-events-auto flex items-center gap-2 px-6 py-2 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:border-slate-400 hover:shadow-md transition-all duration-300 backdrop-blur-md group text-outlined"
+                    className="pointer-events-auto flex items-center gap-2 px-6 py-2 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-slate-800 hover:border-slate-400 hover:shadow-md transition-all duration-300 backdrop-blur-md group"
                 >
                     <span className="group-hover:-translate-x-1 transition-transform">←</span>
                     <span className="text-sm font-mono tracking-widest">重选命格</span>
@@ -125,13 +125,13 @@ export const StatAlloc = () => {
                     <div className="flex bg-white/60 rounded-full border border-slate-200 backdrop-blur-md overflow-hidden p-1">
                         <button
                             onClick={() => useCreationStore.getState().autoAllocate('RANDOM')}
-                            className="px-5 py-1.5 rounded-full text-sm font-serif tracking-wider text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition-colors text-outlined"
+                            className="px-5 py-1.5 rounded-full text-sm font-serif tracking-wider text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition-colors"
                         >
                             随缘
                         </button>
                         <button
                             onClick={() => useCreationStore.getState().autoAllocate('AVG')}
-                            className="px-5 py-1.5 rounded-full text-sm font-serif tracking-wider text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition-colors text-outlined"
+                            className="px-5 py-1.5 rounded-full text-sm font-serif tracking-wider text-slate-600 hover:bg-slate-100 hover:text-slate-800 transition-colors"
                         >
                             中庸
                         </button>

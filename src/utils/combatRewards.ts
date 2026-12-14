@@ -1,6 +1,7 @@
 import type { CombatState } from '../types/combat';
 import type { GameEngine } from '../engine/GameEngine';
 import { ITEMS } from '../data/items';
+import { CausalitySystem } from '../engine/systems/CausalitySystem';
 
 interface RewardProfile {
     money: [number, number];
@@ -203,6 +204,24 @@ export function resolveCombatRewards(engine: GameEngine, combat: CombatState): s
 
     if (rewardLines.length > 0) {
         engine.state.history.push(`${engine.getTimeStr()}【战利】击败${combat.enemy.name}：${rewardLines.join('，')}`);
+    }
+
+    if (combat.type === 'NPC') {
+        CausalitySystem.record(engine, {
+            tag: `defeat_${combat.enemy.id}_${combat.enemy.name}`,
+            title: `折辱败${combat.enemy.name}`,
+            detail: `你在交锋中击败了${combat.enemy.name}，此人的师友日后或许会寻迹而来。`,
+            category: 'GRUDGE',
+            weight: 3,
+        });
+    } else if (combat.enemy.maxHp >= 600) {
+        CausalitySystem.record(engine, {
+            tag: `slay_${combat.enemy.id}`,
+            title: `诛灭强敌${combat.enemy.name}`,
+            detail: `你斩杀强横妖魔【${combat.enemy.name}】，震慑一方山林。`,
+            category: 'EXPLORATION',
+            weight: 2,
+        });
     }
 
     return rewardLines;

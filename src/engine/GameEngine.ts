@@ -18,13 +18,18 @@ import { TravelSystem } from './systems/TravelSystem';
 import { AlchemySystem } from './systems/AlchemySystem';
 import { AbodeSystem } from './systems/AbodeSystem';
 import { SectSystem as SectSys } from './systems/SectSystem';
+import { HexExplorationSystem } from './systems/HexExplorationSystem';
+import { EconomySystem } from './systems/EconomySystem';
+import { WorldSimSystem } from './systems/WorldSimSystem';
 import { EventPool } from './EventPool';
+import { DomainEventBus } from './kernel/EventBus';
 
 export class GameEngine {
     state: PlayerState;
     moduleConfig: ModuleConfig;
     talentsDB: Talent[];
     readonly eventPool: EventPool;
+    readonly eventBus: DomainEventBus;
 
     get events(): GameEvent[] {
         return this.eventPool.getPool();
@@ -42,6 +47,7 @@ export class GameEngine {
             allowUnknownStats: true,
         });
         this.eventPool.registerCoreEvents(events);
+        this.eventBus = new DomainEventBus();
 
         this.state = { ...this.getInitialState(), ...initialState } as PlayerState;
     }
@@ -66,6 +72,8 @@ export class GameEngine {
         });
 
         const initialBattleStats: BattleStats = {
+            HP: attributes.HP || 100,
+            MP: attributes.MP || 0,
             MAX_HP: attributes.HP || 100,
             MAX_MP: attributes.MP || 0,
             ...BATTLE_STATS_DEFAULTS,
@@ -108,7 +116,9 @@ export class GameEngine {
                 accessory: null,
             },
             learnedSkills: [],
-            equippedSkills: [null, null, null, null],
+            equippedSkills: [null, null, null, null, null, null],
+            activeDaoPath: 'SWORD',
+            activeArtifactId: 'artifact_lotus_swordbox',
             triggeredEvents: [],
             history: [],
             alive: true,
@@ -121,6 +131,8 @@ export class GameEngine {
             },
             acquiredTraits: [],
             location: '',
+            playerHex: undefined,
+            activeExpedition: null,
             sect: null,
             sectState: null,
             fate: [],
@@ -232,6 +244,12 @@ export class GameEngine {
         const safeRegions = [...this.state.world.regions].sort((a, b) => a.dangerLevel - b.dangerLevel);
         const startRegion = safeRegions[0];
         this.state.location = startRegion.id;
+        if (this.state.world.hexWorld) {
+            this.state.playerHex = { ...this.state.world.hexWorld.startingPosition };
+            HexExplorationSystem.updateVision(this);
+        }
+        WorldSimSystem.ensureInitialized(this);
+        CultivationSystem.recalculateStats(this, true);
 
         this.state.history.push(TEXT_CONSTANTS.BIRTH_LOG);
         this.state.history.push(`你出生在${startRegion.name}。${startRegion.description}`);
@@ -310,8 +328,12 @@ export class GameEngine {
     rest() { return TravelSystem.rest(this); }
     performLocationAction(action: import('./systems/TravelSystem').LocationActionType) { return TravelSystem.performLocationAction(this, action); }
     getLocationEntity(id: string) { return TravelSystem.getLocationEntity(this, id); }
-    joinSect(sectId: string) { return TravelSystem.joinSect(this, sectId); }
+    joinSect(sectId: string) { return SectSys.joinSect(this, sectId); }
     calculateTravelDays(targetId: string) { return TravelSystem.calculateTravelDays(this, targetId); }
+    moveHex(target: import('../types/hexTypes').HexCoord) { return HexExplorationSystem.moveToHex(this, target); }
+    scanHex() { return HexExplorationSystem.senseScan(this); }
+    interactCurrentHex() { return HexExplorationSystem.interactCurrentTile(this); }
+    switchZhou(zhouId: string, coord?: import('../types/hexTypes').HexCoord) { return HexExplorationSystem.switchZhou(this, zhouId, coord); }
 
     addItem(itemId: string, count: number) { InventorySystem.addItem(this, itemId, count); }
     removeItem(itemId: string, count: number) { return InventorySystem.removeItem(this, itemId, count); }
@@ -324,10 +346,10 @@ export class GameEngine {
     equipSkill(skillId: string, slotIndex: number) { return SkillSystem.equipSkill(this, skillId, slotIndex); }
     unequipSkill(slotIndex: number) { return SkillSystem.unequipSkill(this, slotIndex); }
 
-    addSpiritStones(amount: number) { InventorySystem.addSpiritStones(this, amount); }
-    earnMoney(amount: number) { InventorySystem.earnMoney(this, amount); }
-    spendMoney(amount: number) { return InventorySystem.spendMoney(this, amount); }
-    getMoney() { return InventorySystem.getMoney(this); }
+    addSpiritStones(amount: number) { EconomySystem.addSpiritStones(this, amount); }
+    earnMoney(amount: number) { EconomySystem.addSpiritStones(this, amount); }
+    spendMoney(amount: number) { return EconomySystem.spendSpiritStones(this, amount); }
+    getMoney() { return EconomySystem.getSpiritStones(this); }
 
     checkMissions() { MissionSystem.checkMissions(this); }
     completeMission(missionState: import('../types/missionTypes').GenericMissionState, def: Mission) { MissionSystem.completeMission(this, missionState, def); }
@@ -340,13 +362,19 @@ export class GameEngine {
 
     getAbodeState() { return AbodeSystem.getAbodeState(this); }
     upgradeAbode() { return AbodeSystem.upgradeAbode(this); }
+    relocateAbode() { return AbodeSystem.relocateAbodeToCurrentHex(this); }
+    upgradeAbodeFormation(key: import('../data/abode').AbodeFormationKey) { return AbodeSystem.upgradeFormation(this, key); }
     plantHerb(plotIndex: number, seedId: string) { return AbodeSystem.plantHerb(this, plotIndex, seedId); }
     harvestHerb(plotIndex: number) { return AbodeSystem.harvestHerb(this, plotIndex); }
     clearPlot(plotIndex: number) { return AbodeSystem.clearPlot(this, plotIndex); }
     getAvailableSeeds() { return AbodeSystem.getAvailableSeeds(this); }
     getAbodeCultivationBonus() { return AbodeSystem.getCultivationBonus(this); }
 
-    getAllSects() { return SectSys.getAllSects(); }
+    prepareTribulationRitual(kind: 'PILL' | 'ARRAY' | 'ARTIFACT') { return CultivationSystem.prepareTribulationRitual(this, kind); }
+    setCalamityStance(stance: import('../types/worldSimTypes').CalamityStance) { return WorldSimSystem.setCalamityStance(this, stance); }
+    performCalamityAction(action: 'RALLY_SECTS' | 'PURIFY_NODE' | 'MEDITATE_ASCENSION') { return WorldSimSystem.performCalamityAction(this, action); }
+
+    getAllSects() { return SectSys.getAllSects(this); }
     getSectState() { return SectSys.getSectState(this); }
     canJoinSect(sectId: string) { return SectSys.canJoin(this, sectId); }
     joinSectNew(sectId: string) { return SectSys.joinSect(this, sectId); }

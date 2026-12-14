@@ -1,12 +1,15 @@
 export type DamageType = 'PHYSICAL' | 'MAGICAL' | 'TRUE' | 'LIGHTNING';
 
+export type CombatElement = 'METAL' | 'WOOD' | 'WATER' | 'FIRE' | 'EARTH' | 'OMNI';
+
+export type DaoPathId = 'SWORD' | 'ALCHEMY_POISON' | 'BODY' | 'ARRAY_ICE' | 'DEMON';
+
 export interface CombatBuff {
     id: string;
     name: string;
     description: string;
     duration: number; // Turns remaining
     type: 'BUFF' | 'DEBUFF';
-    // Effects applied per turn or static
     effect?: {
         dot?: number; // Damage over time
         hot?: number; // Heal over time
@@ -29,6 +32,16 @@ export interface CombatSkill {
     currentCooldown?: number; // stateful
     target: 'ENEMY' | 'SELF' | 'ALL_ENEMIES';
 
+    // 五行灵韵与破罡扩展
+    element?: CombatElement;
+    qiCost?: number; // 消耗五行灵气珠个数 (0~3)
+    breakPower?: number; // 命中弱点或常规削减的护体灵罡层数
+    daoPath?: DaoPathId;
+    applyStatus?: {
+        id: 'BURN_POISON' | 'FROST' | 'BLEED';
+        stacks: number;
+    };
+
     // Attack
     damageType?: DamageType;
     powerMultiplier?: number; // e.g., 1.5x ATK
@@ -39,6 +52,36 @@ export interface CombatSkill {
 
     // Buff
     applyBuffs?: CombatBuff[];
+}
+
+export interface EnemyIntent {
+    type: 'ATTACK' | 'HEAVY_CHARGE' | 'DEFEND' | 'DEBUFF';
+    label: string;
+    description: string;
+    estimatedDamage?: number;
+    shieldGain?: number;
+    skillId?: string;
+}
+
+export interface CombatArtifact {
+    id: string;
+    name: string;
+    description: string;
+    element: CombatElement;
+    powerMultiplier: number;
+    breakPower: number;
+    shieldGain?: number;
+    healRatio?: number;
+    minRealmIdx?: number;
+}
+
+export interface CombatTalismanSlot {
+    itemId: string;
+    name: string;
+    description: string;
+    kind: 'HEAL' | 'SHIELD' | 'BREAK' | 'ESCAPE';
+    count: number;
+    consumedCount?: number;
 }
 
 export interface CombatEntity {
@@ -60,6 +103,15 @@ export interface CombatEntity {
     spd: number;
     crit: number; // 0-100%
     critDamage: number; // e.g., 1.5
+
+    // 五行破罡与流派状态
+    guard: number;
+    maxGuard: number;
+    weaknesses: CombatElement[];
+    staggered: boolean;
+    daoStacks: number;
+    burnPoisonStacks: number;
+    frostStacks: number;
 
     skills: CombatSkill[];
     buffs: CombatBuff[];
@@ -85,5 +137,20 @@ export interface CombatState {
     logs: CombatLogRecord[];
     isPlayerTurn: boolean;
     status: 'ACTIVE' | 'VICTORY' | 'DEFEAT' | 'FLED';
+
+    // 五行灵韵与策略博弈状态
+    terrainElement: CombatElement;
+    qiPool: CombatElement[];
+    maxQiPool: number;
+    transmuteUsedThisTurn: boolean;
+    talismanUsedThisTurn: boolean;
+    daoPath: DaoPathId;
+    artifact: CombatArtifact;
+    artifactCharge: number; // 0 ~ 100
+    enemyIntent: EnemyIntent;
+    chargingHeavy: boolean;
+    talismans: CombatTalismanSlot[];
+    canSuppress: boolean;
+
     context?: Record<string, unknown>; // For loot or callbacks
 }

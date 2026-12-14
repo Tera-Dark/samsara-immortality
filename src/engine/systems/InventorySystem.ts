@@ -7,6 +7,7 @@
 import type { GameEngine } from '../GameEngine';
 import { ITEMS } from '../../data/items';
 import { SKILLS } from '../../data/skills';
+import { EconomySystem } from './EconomySystem';
 
 export class InventorySystem {
     static addItem(engine: GameEngine, itemId: string, count: number): void {
@@ -83,21 +84,18 @@ export class InventorySystem {
     }
 
     static addSpiritStones(engine: GameEngine, amount: number): void {
-        engine.state.attributes.MONEY = (engine.state.attributes.MONEY || 0) + amount;
+        EconomySystem.addSpiritStones(engine, amount, 'SPIRIT_STONE_GAIN');
     }
 
     static earnMoney(engine: GameEngine, amount: number): void {
-        engine.state.attributes.MONEY = (engine.state.attributes.MONEY || 0) + amount;
+        EconomySystem.addSpiritStones(engine, amount, 'EARN_MONEY');
     }
 
     static spendMoney(engine: GameEngine, amount: number): boolean {
-        const current = engine.state.attributes.MONEY || 0;
-        if (current < amount) return false;
-        engine.state.attributes.MONEY = current - amount;
-        return true;
+        return EconomySystem.spendSpiritStones(engine, amount, 'SPEND_MONEY');
     }
 
     static getMoney(engine: GameEngine): number {
-        return engine.state.attributes.MONEY || 0;
+        return EconomySystem.getSpiritStones(engine);
     }
 }

@@ -3,13 +3,16 @@ import { CULTIVATION_REALMS, REALMS } from '../../types';
 import { GAME_RULES } from '../../data/rules';
 import { deriveBattleStats } from '../../utils/DataUtils';
 import type { CombatEntity, CombatState } from '../../types/combat';
+import type { TribulationPrepState } from '../../types/worldSimTypes';
 import { ITEMS } from '../../data/items';
 import type { BattleStats } from '../../types';
+import { AbodeSystem } from './AbodeSystem';
+import { CausalitySystem } from './CausalitySystem';
 
 export class CultivationSystem {
     private static readonly REALM_EXP_CURVE = [100, 260, 720, 1800, 4200, 9200, 18800, 36000, 68000];
 
-    static recalculateStats(engine: GameEngine) {
+    static recalculateStats(engine: GameEngine, refillVitals: boolean = false) {
         const effectiveAttributes = { ...engine.state.attributes };
         const flatBattleStatsBonuses: Partial<BattleStats> = {};
 
@@ -43,9 +46,15 @@ export class CultivationSystem {
             }
         }
 
-        if (engine.state.battleStats) {
-            baseBattleStats.HP = Math.min(engine.state.battleStats.HP, baseBattleStats.MAX_HP);
-            baseBattleStats.MP = Math.min(engine.state.battleStats.MP, baseBattleStats.MAX_MP);
+        if (!refillVitals && engine.state.battleStats) {
+            const prevHp = engine.state.battleStats.HP;
+            const prevMp = engine.state.battleStats.MP;
+            baseBattleStats.HP = Number.isFinite(prevHp)
+                ? Math.max(0, Math.min(prevHp, baseBattleStats.MAX_HP))
+                : baseBattleStats.MAX_HP;
+            baseBattleStats.MP = Number.isFinite(prevMp)
+                ? Math.max(0, Math.min(prevMp, baseBattleStats.MAX_MP))
+                : baseBattleStats.MAX_MP;
         } else {
             baseBattleStats.HP = baseBattleStats.MAX_HP;
             baseBattleStats.MP = baseBattleStats.MAX_MP;
@@ -103,31 +112,7 @@ export class CultivationSystem {
                     return { message };
                 }
             } else if (idx > 1) {
-                return {
-                    message: '天威难测，雷劫将至！',
-                    combat: {
-                        enemy: {
-                            name: '九天雷劫',
-                            levelStr: `第${idx}重雷劫`,
-                            maxHp: 2000 * idx,
-                            hp: 2000 * idx,
-                            maxMp: 9999,
-                            mp: 9999,
-                            atk: 50 * idx,
-                            def: 50 * idx,
-                            spd: 80 + idx * 5,
-                            crit: 10 + idx,
-                            critDamage: 1.5,
-                            shield: 0,
-                            buffs: [],
-                            skills: [
-                                { id: 'thunder_strike', name: '狂雷天威', type: 'ATTACK', costType: 'NONE', costAmount: 0, powerMultiplier: 1.5, description: '', cooldown: 0, target: 'ENEMY' },
-                                { id: 'thunder_defense', name: '劫云蔽日', type: 'DEFENSE', costType: 'NONE', costAmount: 0, description: '', cooldown: 0, target: 'SELF' },
-                            ],
-                        },
-                        type: 'TRIBULATION',
-                    },
-                };
+                return this.buildTribulationCombat(engine);
             }
 
             this.applyMajorBreakthrough(engine);
@@ -166,8 +151,130 @@ export class CultivationSystem {
         engine.state.battleStats.MAX_HP = Math.floor(engine.state.battleStats.MAX_HP * 1.5);
         engine.state.battleStats.HP = engine.state.battleStats.MAX_HP;
         engine.state.battleStats.MP = engine.state.battleStats.MAX_MP;
+        engine.state.tribulationPrep = null;
 
         this.recalculateStats(engine);
+        CausalitySystem.record(engine, {
+            tag: `breakthrough_realm_${engine.state.realm_idx}`,
+            title: `晋升${CULTIVATION_REALMS[engine.state.realm_idx]?.name || ''}境`,
+            detail: `你成功跨越天地桎梏踏入新境界，声威远播九州。`,
+            category: 'TRIBULATION',
+            weight: 3,
+        });
+    }
+
+    static getTribulationPrep(engine: GameEngine): TribulationPrepState {
+        const targetRealm = Math.min(CULTIVATION_REALMS.length - 1, (engine.state.realm_idx || 0) + 1);
+        if (!engine.state.tribulationPrep || engine.state.tribulationPrep.targetRealmIdx !== targetRealm) {
+            engine.state.tribulationPrep = {
+                targetRealmIdx: targetRealm,
+                readiness: 0,
+                usedPill: false,
+                usedArray: false,
+                usedArtifact: false,
+                completedRituals: [],
+            };
+        }
+        return engine.state.tribulationPrep;
+    }
+
+    static prepareTribulationRitual(
+        engine: GameEngine,
+        kind: 'PILL' | 'ARRAY' | 'ARTIFACT',
+    ): { success: boolean; message: string } {
+        const prep = this.getTribulationPrep(engine);
+        if ((engine.state.realm_idx || 0) < 2) {
+            return { success: false, message: '金丹期及以上大境界突破才需举行抗劫仪式（当前筑基期前无雷劫）。' };
+        }
+
+        if (kind === 'PILL') {
+            if (prep.usedPill) return { success: false, message: '护心抗劫丹药力已在体内运转，无需重复服食。' };
+            if (!engine.removeItem('tribulation_pill', 1)) {
+                return { success: false, message: '行囊中缺少【护心抗劫丹】（可在炼丹房炼制或坊市寻觅）。' };
+            }
+            prep.usedPill = true;
+            prep.readiness = Math.min(100, prep.readiness + 35);
+            prep.completedRituals.push('含服护心抗劫丹');
+            const msg = `服下【护心抗劫丹】，心神稳固，抗劫底蕴升至 ${prep.readiness}%。`;
+            engine.state.history.push(`${engine.getTimeStr()}【渡劫筹备】${msg}`);
+            return { success: true, message: msg };
+        }
+
+        if (kind === 'ARRAY') {
+            if (prep.usedArray) return { success: false, message: '洞府护山大阵已共鸣蓄势完毕。' };
+            const def = AbodeSystem.getTribulationDefense(engine);
+            if (def.atkReduction <= 0) {
+                return { success: false, message: '洞府尚未修筑【护山大阵】（请先在洞府中升级护山大阵）。' };
+            }
+            prep.usedArray = true;
+            prep.readiness = Math.min(100, prep.readiness + 35);
+            prep.completedRituals.push('引动护山大阵');
+            const msg = `引动洞府护山大阵镇压地脉，抗劫底蕴升至 ${prep.readiness}%（雷劫威力将大幅削弱）。`;
+            engine.state.history.push(`${engine.getTimeStr()}【渡劫筹备】${msg}`);
+            return { success: true, message: msg };
+        }
+
+        if (prep.usedArtifact) return { success: false, message: '本命法宝已温养至灵机巅峰。' };
+        if ((engine.state.battleStats.MP || 0) < 30) {
+            return { success: false, message: '灵力不足 30 点，无法温养本命法宝护主。' };
+        }
+        engine.state.battleStats.MP -= 30;
+        prep.usedArtifact = true;
+        prep.readiness = Math.min(100, prep.readiness + 30);
+        prep.completedRituals.push('温养本命法宝');
+        const msg = `以真元温养本命法宝，器灵轻鸣应召，抗劫底蕴升至 ${prep.readiness}%。`;
+        engine.state.history.push(`${engine.getTimeStr()}【渡劫筹备】${msg}`);
+        return { success: true, message: msg };
+    }
+
+    static buildTribulationCombat(engine: GameEngine): {
+        message: string;
+        combat: { enemy: Partial<CombatEntity>; type: CombatState['type'] };
+    } {
+        const idx = Math.max(2, engine.state.realm_idx || 2);
+        const prep = this.getTribulationPrep(engine);
+        const abodeDef = AbodeSystem.getTribulationDefense(engine);
+        const totalMitigation = Math.min(0.55, prep.readiness * 0.0035 + abodeDef.atkReduction);
+
+        const baseAtk = 50 * idx;
+        const mitigatedAtk = Math.max(15, Math.round(baseAtk * (1 - totalMitigation)));
+        const maxGuard = prep.readiness >= 60 ? 3 : 4;
+        const bonusPlayerShield = abodeDef.bonusShield + prep.readiness * 2;
+        if (bonusPlayerShield > 0 && engine.state.battleStats) {
+            engine.state.battleStats.HP = Math.min(engine.state.battleStats.MAX_HP, engine.state.battleStats.HP + Math.round(bonusPlayerShield * 0.25));
+        }
+
+        return {
+            message: prep.readiness > 0
+                ? `天威难测，九天雷劫降临！（渡劫筹备 ${prep.readiness}% 已生效，削弱劫雷 ${Math.round(totalMitigation * 100)}%）`
+                : '天威难测，雷劫将至！',
+            combat: {
+                enemy: {
+                    id: `tribulation_${idx}`,
+                    name: '九天雷劫',
+                    levelStr: `第${idx}重雷劫`,
+                    maxHp: Math.round(2000 * idx * (1 - totalMitigation * 0.25)),
+                    hp: Math.round(2000 * idx * (1 - totalMitigation * 0.25)),
+                    maxMp: 9999,
+                    mp: 9999,
+                    atk: mitigatedAtk,
+                    def: 50 * idx,
+                    spd: 80 + idx * 5,
+                    crit: 10 + idx,
+                    critDamage: 1.5,
+                    shield: bonusPlayerShield > 0 ? 0 : 40 * idx,
+                    maxGuard,
+                    guard: maxGuard,
+                    weaknesses: ['METAL', 'EARTH'],
+                    buffs: [],
+                    skills: [
+                        { id: 'thunder_strike', name: '狂雷天威', type: 'ATTACK', costType: 'NONE', costAmount: 0, powerMultiplier: 1.5, description: '', cooldown: 0, target: 'ENEMY' },
+                        { id: 'thunder_defense', name: '劫云蔽日', type: 'DEFENSE', costType: 'NONE', costAmount: 0, description: '', cooldown: 0, target: 'SELF' },
+                    ],
+                },
+                type: 'TRIBULATION',
+            },
+        };
     }
 
     static calculateMaxExp(realmIdx: number, subRealmIdx: number): number {

@@ -311,9 +311,11 @@ export interface PlayerState {
     };
     mount?: import('./itemTypes').Item; // [NEW] Mount Slot
 
-    // Skills & Spells
+    // Skills & Spells & Build
     learnedSkills: string[];
-    equippedSkills: (string | null)[]; // Max 4 equipped skills
+    equippedSkills: (string | null)[]; // Max 6 equipped skills
+    activeDaoPath?: import('./combat').DaoPathId;
+    activeArtifactId?: string;
 
     triggeredEvents: string[];
 
@@ -331,12 +333,21 @@ export interface PlayerState {
     // [NEW] 世界定位
     /** 当前所在区域ID */
     location: string;
+    /** 当前六边形大地图位置 */
+    playerHex?: import('./hexTypes').PlayerHexPosition;
+    /** 当前进行中的秘境连环探秘状态 */
+    activeExpedition?: import('./hexTypes').ExpeditionState | null;
     /** 所属宗门ID, null = 散修 */
     sect: string | null;
     sectState?: import('../data/sects').SectState | null;
 
     /** 洞府与灵田状态 */
     abode?: import('../data/abode').AbodeState;
+
+    /** M4 因果记忆簿、渡劫筹备与归墟古劫棋局 */
+    causalityLedger?: import('./worldSimTypes').CausalityEntry[];
+    tribulationPrep?: import('./worldSimTypes').TribulationPrepState | null;
+    calamity?: import('./worldSimTypes').CalamityState;
 
     // [NEW] Personality & Acquired Traits
     personality: { [key: string]: number };

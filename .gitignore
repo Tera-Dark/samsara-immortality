@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Build & lint reports
+build_*.txt
+eslint_report*
+lint_out*
+lint_report*

@@ -33,6 +33,8 @@ import {
     LOCATION_DESCRIPTORS,
 } from '../modules/xianxia/data/worldTemplates';
 import { generateName } from '../utils/DataUtils';
+import { SECTS, buildSectDataFromWorldSect } from '../data/sects';
+import { HexWorldGenerator } from './hex/HexWorldGenerator';
 
 // ─── 辅助名称池 ─── (用于地点名随机字)
 const LOCATION_CHAR_POOL = '灵玄幽碧苍翠寒焰云雾星月龙凤瑶琼仙古太清紫金赤黑'.split('');
@@ -101,6 +103,9 @@ export class WorldGenerator {
         // 9. 为宗门生成驻地地点
         this.generateSectHeadquarters(regions, sects);
 
+        // 10. 生成四大州六边形探索世界并安置 NPC / 秘境 / 隐藏奇遇
+        const hexWorld = HexWorldGenerator.generate(this.config.seed, sects, regions, worldNPCs);
+
         const snapshot: WorldSnapshot = {
             config: { ...this.config },
             name: this.config.name || '苍穹大陆',
@@ -113,6 +118,7 @@ export class WorldGenerator {
             globalLuck: 50,
             activeWorldEvents: [],
             pastWorldEvents: [],
+            hexWorld,
         };
 
         if (!this.options.silent) {
@@ -263,10 +269,61 @@ export class WorldGenerator {
         const sects: Sect[] = [];
         const usedNames = new Set<string>();
 
+        // 优先注入招牌经典宗门模板，保证大地图山门与宗门玩法面板完全统一
+        const presetDoctrines: Record<string, Doctrine> = {
+            SECT_QINGYUN: 'SWORD',
+            SECT_WANDU: 'ALCHEMY',
+            SECT_TIANJI: 'FORMATION',
+            SECT_SANXIU: 'CORPOREAL',
+        };
+        const presetRanks: Record<string, SectRank> = {
+            SECT_QINGYUN: 'HOLY_LAND',
+            SECT_WANDU: 'LARGE',
+            SECT_TIANJI: 'LARGE',
+            SECT_SANXIU: 'MEDIUM',
+        };
+
+        for (const tpl of SECTS) {
+            if (sects.length >= this.config.sectCount) break;
+            usedNames.add(tpl.name);
+            const alignment: Alignment =
+                tpl.alignment === 'DEMONIC' ? 'EVIL' : tpl.alignment === 'RIGHTEOUS' ? 'RIGHTEOUS' : 'NEUTRAL';
+            sects.push({
+                id: tpl.id,
+                name: tpl.name,
+                rank: presetRanks[tpl.id] || 'MEDIUM',
+                alignment,
+                doctrine: presetDoctrines[tpl.id] || 'SWORD',
+                description: tpl.description,
+                power: tpl.id === 'SECT_QINGYUN' ? 92 : tpl.id === 'SECT_SANXIU' ? 58 : 78,
+                reputation: 70,
+                leaderId: '',
+                elderIds: [],
+                discipleIds: [],
+                members: [],
+                resources: 0,
+                focus: 'CULTIVATION',
+                headquarterRegionId: '',
+                territoryRegionIds: [],
+                relations: [],
+                traits: tpl.tags,
+                entryRealmRequirement: tpl.minRealmIdx,
+                minRealmIdx: tpl.minRealmIdx,
+                requirements: tpl.requirements,
+                ranks: tpl.ranks,
+                missions: tpl.missions,
+                shopItems: tpl.shopItems,
+                tags: tpl.tags,
+                treasury: 5000,
+            });
+        }
+
+        const remainingCount = Math.max(0, this.config.sectCount - sects.length);
+
         // 按配置比例分配正邪
-        const evilCount = Math.round(this.config.sectCount * this.config.evilFactionRatio);
-        const righteousCount = Math.round(this.config.sectCount * 0.4);
-        const neutralCount = this.config.sectCount - evilCount - righteousCount;
+        const evilCount = Math.round(remainingCount * this.config.evilFactionRatio);
+        const righteousCount = Math.round(remainingCount * 0.4);
+        const neutralCount = Math.max(0, remainingCount - evilCount - righteousCount);
 
         const alignments: Alignment[] = [
             ...Array(righteousCount).fill('RIGHTEOUS' as Alignment),
@@ -275,7 +332,7 @@ export class WorldGenerator {
         ];
         this.rng.shuffle(alignments);
 
-        for (let i = 0; i < this.config.sectCount; i++) {
+        for (let i = 0; i < remainingCount; i++) {
             const alignment = alignments[i] || 'NEUTRAL';
 
             // 选择道统 (考虑阵营偏好)
@@ -313,8 +370,14 @@ export class WorldGenerator {
                 relations: [],
                 traits: this.generateSectTraits(doctrine, alignment),
                 entryRealmRequirement: Math.max(0, Math.floor(rankTemplate.minLeaderRealm / 2)),
+                minRealmIdx: Math.max(1, Math.floor(rankTemplate.minLeaderRealm / 2)),
                 treasury: this.rng.nextInt(power * 100, power * 500),
             };
+            const profile = buildSectDataFromWorldSect(sect);
+            sect.ranks = profile.ranks;
+            sect.missions = profile.missions;
+            sect.shopItems = profile.shopItems;
+            sect.tags = profile.tags;
 
             sects.push(sect);
         }
@@ -503,7 +566,7 @@ export class WorldGenerator {
 
         return {
             id: this.rng.uid('npc'),
-            name: generateName(gender),
+            name: generateName(gender, this.rng),
             gender,
             title,
             realmIndex,

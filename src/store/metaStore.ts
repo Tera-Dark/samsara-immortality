@@ -41,6 +41,7 @@ function readMetaState(): MetaState {
 }
 
 function persistMetaState(metaState: MetaState) {
+    if (typeof localStorage === 'undefined') return;
     localStorage.setItem('aeon_meta_karma', metaState.karma.toString());
     localStorage.setItem('aeon_meta_upgrades', JSON.stringify(metaState.unlockedUpgrades));
     localStorage.setItem('aeon_meta_achievements', JSON.stringify(metaState.achievements));

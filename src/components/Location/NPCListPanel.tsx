@@ -57,8 +57,18 @@ export const NPCListPanel: React.FC = () => {
     const [feedback, setFeedback] = useState<string | null>(null);
 
     const npcsHere = useMemo(
-        () => gameState.world?.worldNPCs.filter((npc: WorldNPC) => npc.currentLocationId === locationId && npc.alive) || [],
-        [gameState.world, locationId],
+        () =>
+            gameState.world?.worldNPCs.filter((npc: WorldNPC) => {
+                if (!npc.alive) return false;
+                if (gameState.playerHex && npc.zhouId === gameState.playerHex.zhouId && npc.hexCoord) {
+                    return (
+                        npc.hexCoord.q === gameState.playerHex.q
+                        && npc.hexCoord.r === gameState.playerHex.r
+                    );
+                }
+                return npc.currentLocationId === locationId;
+            }) || [],
+        [gameState.world, gameState.playerHex, locationId],
     );
 
     const syncAfterLocalChange = (message?: string) => {

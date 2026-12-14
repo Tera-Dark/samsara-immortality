@@ -1,29 +1,44 @@
-@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&family=JetBrains+Mono:wght@400;700&family=Noto+Serif+SC:wght@400;700&family=Jost:wght@300;400;500;600;700&family=Ma+Shan+Zheng&display=swap');
 @import "tailwindcss";
 
 @theme {
-    /* Light Theme Tokens */
-    --color-void: #f8fafc;
-    --color-ink: #f1f5f9;
-    --color-jade: #059669;
-    --color-gold: #d97706;
-    --color-sky: #0284c7;
-    --color-rose: #e11d48;
-    --color-amber: #d97706;
+    /* 「青墨素绢·宋韵新国风」统一设计 Token */
+    --color-void: #F6F1E7;
+    --color-ink: #EFE8D8;
+    --color-ink-deep: #162229;
+    --color-text-main: #1F2421;
+    --color-text-muted: #525B56;
 
-    --font-serif: "Ma Shan Zheng", "Noto Serif SC", "Bodoni Moda", serif;
-    --font-serif-sc: "Ma Shan Zheng", "Noto Serif SC", serif;
-    --font-sans: "Jost", "Noto Sans SC", sans-serif;
-    --font-mono: "JetBrains Mono", monospace;
+    --color-jade: #1E6B52;
+    --color-gold: #B57B24;
+    --color-sky: #256D85;
+    --color-rose: #B83B2A;
+    --color-amber: #B57B24;
+
+    /* 三层清晰字体栈：交互正文用黑体，工整叙事与卡片标题用宋体，书法体严格隔离至 display */
+    --font-sans: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+    --font-serif: "Noto Serif SC", "Songti SC", "STSong", serif;
+    --font-serif-sc: "Noto Serif SC", "Songti SC", "STSong", serif;
+    --font-display: "Ma Shan Zheng", "Noto Serif SC", serif;
+    --font-mono: "JetBrains Mono", "Consolas", monospace;
 
     --animate-float: float 6s ease-in-out infinite;
     --animate-pulse-glow: pulse-glow 3s infinite;
-    --animate-fade-in: fade-in 0.5s ease-out;
-    --animate-slide-up: slide-up 0.5s ease-out;
+    --animate-fade-in: fade-in 0.45s ease-out;
+    --animate-slide-up: slide-up 0.45s ease-out;
     --animate-shimmer: shimmer 2s infinite;
 }
 
 @layer base {
+    html {
+        font-size: 16px;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    html[data-font-scale="large"] {
+        font-size: 17.5px;
+    }
 
     html,
     body,
@@ -36,10 +51,12 @@
     }
 
     body {
-        @apply bg-void text-slate-800 font-sans antialiased selection:bg-jade selection:text-white;
+        @apply bg-void font-sans antialiased selection:bg-jade selection:text-white;
+        color: var(--color-text-main);
+        line-height: 1.65;
         background-image:
-            radial-gradient(circle at 50% 0%, #e2e8f0 0%, transparent 50%),
-            radial-gradient(circle at 0% 100%, #ede9fe 0%, transparent 40%);
+            radial-gradient(circle at 50% 0%, rgba(30, 107, 82, 0.06) 0%, transparent 52%),
+            radial-gradient(circle at 8% 95%, rgba(181, 123, 36, 0.06) 0%, transparent 45%);
     }
 
     h1,
@@ -50,66 +67,46 @@
     h6 {
         @apply font-serif tracking-wide;
     }
+
+    .font-mono {
+        font-variant-numeric: tabular-nums;
+    }
 }
 
 @layer components {
+    .font-display {
+        font-family: var(--font-display);
+    }
+
     .glass-panel {
-        background: rgba(255, 255, 255, 0.75);
-        backdrop-filter: blur(12px);
-        @apply border border-slate-200 shadow-lg;
+        background: rgba(252, 249, 243, 0.88);
+        backdrop-filter: blur(10px);
+        @apply border border-stone-300/80 shadow-lg;
     }
 
     .glass-card {
-        background: linear-gradient(145deg, rgba(255, 255, 255, 0.9), rgba(248, 250, 252, 0.7));
-        @apply border border-slate-200 transition-all duration-300;
+        background: linear-gradient(145deg, rgba(255, 253, 248, 0.96), rgba(246, 241, 231, 0.86));
+        @apply border border-stone-300/75 transition-all duration-300;
     }
 
     .glass-card:hover {
-        @apply border-emerald-400/50 -translate-y-[2px];
-        box-shadow: 0 10px 40px -10px rgba(5, 150, 105, 0.15);
+        @apply border-emerald-600/40 -translate-y-[2px];
+        box-shadow: 0 10px 32px -10px rgba(30, 107, 82, 0.16);
     }
 
     .text-glow {
-        text-shadow: 0 0 20px rgba(5, 150, 105, 0.15);
+        text-shadow: 0 2px 14px rgba(30, 107, 82, 0.12);
     }
 
     .text-gradient-gold {
-        background: linear-gradient(135deg, #92400e 0%, #d97706 100%);
+        background: linear-gradient(135deg, #7c4a10 0%, #b57b24 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-    }
-
-    /* 文字描边 - 提升可读性 */
-    .text-outlined {
-        -webkit-text-stroke: 0.3px rgba(0, 0, 0, 0.15);
-        paint-order: stroke fill;
-        text-shadow:
-            0 0 1px rgba(255, 255, 255, 0.8),
-            0 1px 2px rgba(0, 0, 0, 0.06);
-    }
-
-    .text-outlined-strong {
-        -webkit-text-stroke: 0.5px rgba(0, 0, 0, 0.2);
-        paint-order: stroke fill;
-        text-shadow:
-            0 0 2px rgba(255, 255, 255, 0.9),
-            0 1px 3px rgba(0, 0, 0, 0.1);
-    }
-
-    .text-outlined-dark {
-        -webkit-text-stroke: 0.4px rgba(0, 0, 0, 0.25);
-        paint-order: stroke fill;
-        text-shadow:
-            1px 1px 0 rgba(255, 255, 255, 0.6),
-            -1px -1px 0 rgba(255, 255, 255, 0.6),
-            1px -1px 0 rgba(255, 255, 255, 0.6),
-            -1px 1px 0 rgba(255, 255, 255, 0.6);
     }
 }
 
 /* Animations */
 @keyframes float {
-
     0%,
     100% {
         transform: translateY(0);
@@ -121,14 +118,13 @@
 }
 
 @keyframes pulse-glow {
-
     0%,
     100% {
-        box-shadow: 0 0 15px rgba(5, 150, 105, 0);
+        box-shadow: 0 0 15px rgba(30, 107, 82, 0);
     }
 
     50% {
-        box-shadow: 0 0 25px rgba(5, 150, 105, 0.12);
+        box-shadow: 0 0 25px rgba(30, 107, 82, 0.14);
     }
 }
 
@@ -155,7 +151,6 @@
 }
 
 @keyframes shake {
-
     0%,
     100% {
         transform: translate(0, 0);
@@ -178,7 +173,6 @@
 }
 
 @keyframes flash {
-
     0%,
     100% {
         opacity: 1;
@@ -187,8 +181,8 @@
 
     50% {
         opacity: 1;
-        filter: brightness(1.3) contrast(1.1);
-        background-color: rgba(5, 150, 105, 0.1);
+        filter: brightness(1.2) contrast(1.05);
+        background-color: rgba(30, 107, 82, 0.08);
     }
 }
 
@@ -200,7 +194,7 @@
     animation: flash 0.3s ease-in-out;
 }
 
-/* Custom Scrollbar - Light Theme */
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -211,10 +205,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background: #c5bfb2;
     border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+    background: #968f80;
 }

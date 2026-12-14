@@ -4,6 +4,8 @@
  * 每个宗门有独特的入门要求、贡献奖励和专属功法/丹方。
  */
 
+import type { Sect } from '../types/worldTypes';
+
 export type SectAlignment = 'RIGHTEOUS' | 'DEMONIC' | 'NEUTRAL';
 
 export interface SectRank {
@@ -301,3 +303,95 @@ export const SECTS: SectData[] = [
         ],
     },
 ];
+
+/**
+ * 将世界生成的 Sect 实例统一映射为可直接执行的 SectData（唯一真相源工厂）
+ */
+export function buildSectDataFromWorldSect(sect: Sect): SectData {
+    const template = SECTS.find((s) => s.id === sect.id);
+    if (template) {
+        return {
+            ...template,
+            name: sect.name || template.name,
+            description: sect.description || template.description,
+            minRealmIdx: sect.minRealmIdx ?? sect.entryRealmRequirement ?? template.minRealmIdx,
+        };
+    }
+
+    const align: SectAlignment =
+        sect.alignment === 'EVIL' ? 'DEMONIC' : sect.alignment === 'RIGHTEOUS' ? 'RIGHTEOUS' : 'NEUTRAL';
+
+    const defaultRanks: SectRank[] = sect.ranks?.length
+        ? sect.ranks
+        : [
+            { title: '外门弟子', minContribution: 0, benefits: '可使用宗门驻地设施并接取基础任务。' },
+            { title: '内门弟子', minContribution: 100, benefits: '解锁宗门高阶宝库与进阶试炼。' },
+            { title: '核心真传', minContribution: 450, benefits: '享宗门灵脉厚禄，可介入秘境争夺。' },
+            { title: '护法长老', minContribution: 1500, benefits: '统御宗门事务，兑换镇派至宝。' },
+        ];
+
+    const defaultMissions: SectMission[] = sect.missions?.length
+        ? sect.missions
+        : [
+            {
+                id: `${sect.id}_PATROL`,
+                name: '山门巡查',
+                description: `巡视${sect.name}周边疆域，清查异常妖气。`,
+                timeCostDays: 7,
+                contributionReward: 8,
+                moneyReward: 5,
+                minRankIdx: 0,
+                successRate: 0.92,
+            },
+            {
+                id: `${sect.id}_SUPPLY`,
+                name: '征集灵材',
+                description: `替${sect.name}采办灵草玄铁，补充门中库藏。`,
+                timeCostDays: 15,
+                contributionReward: 16,
+                moneyReward: 12,
+                minRankIdx: 0,
+                successRate: 0.84,
+                lootItemId: 'spirit_herb',
+                lootChance: 0.5,
+            },
+            {
+                id: `${sect.id}_EXPEDITION`,
+                name: '护法历练',
+                description: '随同门执事前往险地执行机密差事，报酬丰厚。',
+                timeCostDays: 30,
+                contributionReward: 40,
+                moneyReward: 32,
+                minRankIdx: 1,
+                successRate: 0.7,
+                lootItemId: 'monster_core',
+                lootChance: 0.35,
+            },
+        ];
+
+    const defaultShop: { itemId: string; contributionCost: number }[] = sect.shopItems?.length
+        ? sect.shopItems
+        : [
+            { itemId: 'spirit_herb', contributionCost: 5 },
+            { itemId: 'qi_gathering_pill', contributionCost: 22 },
+            { itemId: 'century_ginseng', contributionCost: 30 },
+            {
+                itemId: sect.doctrine === 'ALCHEMY' ? 'fire_seed' : sect.doctrine === 'FORMATION' ? 'talisman_armor' : 'book_sword_art',
+                contributionCost: 90,
+            },
+            { itemId: 'ice_lotus', contributionCost: 140 },
+        ];
+
+    return {
+        id: sect.id,
+        name: sect.name,
+        alignment: align,
+        description: sect.description,
+        minRealmIdx: sect.minRealmIdx ?? sect.entryRealmRequirement ?? 1,
+        requirements: sect.requirements,
+        ranks: defaultRanks,
+        missions: defaultMissions,
+        shopItems: defaultShop,
+        tags: sect.tags?.length ? sect.tags : sect.traits || [sect.doctrine],
+    };
+}

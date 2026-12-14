@@ -69,7 +69,7 @@ export const MainMenu = () => {
                     <div className="mb-2 text-xs font-mono uppercase tracking-[1em] text-emerald-600 opacity-80">System Boot</div>
                     <div className="mt-8 flex items-center justify-center gap-4">
                         <div className="h-[1px] w-12 bg-slate-300"></div>
-                        <h1 className='mb-4 bg-gradient-to-b from-slate-800 to-slate-500 bg-clip-text text-5xl font-serif font-bold tracking-tighter text-transparent md:text-8xl text-glow' style={{ fontFamily: '"Ma Shan Zheng", serif' }}>
+                        <h1 className='mb-4 bg-gradient-to-b from-slate-800 to-slate-500 bg-clip-text text-5xl font-display font-bold tracking-tighter text-transparent md:text-8xl text-glow'>
                             轮回·仙途
                         </h1>
                         <div className="h-[1px] w-12 bg-slate-300"></div>

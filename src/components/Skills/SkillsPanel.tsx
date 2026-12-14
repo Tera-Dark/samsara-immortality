@@ -1,38 +1,36 @@
 import React, { useState } from 'react';
-import { BookOpen, HeartPulse, ShieldHalf, Sparkles, SquareDashed, Swords } from 'lucide-react';
+import { BookOpen, Compass, HeartPulse, ShieldHalf, Sparkles, SquareDashed, Swords, X } from 'lucide-react';
 import { useGameStore } from '../../store/gameStore';
 import { SKILLS } from '../../data/skills';
+import { COMBAT_ARTIFACTS, DAO_PATHS, ELEMENT_META } from '../../data/combatBuild';
 import { AchievementSystem } from '../../engine/systems/AchievementSystem';
+import type { CombatElement, DaoPathId } from '../../types/combat';
 
 interface SkillsPanelProps {
     onClose: () => void;
 }
 
 const TYPE_META: Record<string, { color: string; bg: string; border: string; label: string; icon: React.ElementType }> = {
-    ATTACK: { color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-200', label: '攻击', icon: Swords },
-    HEAL: { color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', label: '治疗', icon: HeartPulse },
-    BUFF: { color: 'text-sky-700', bg: 'bg-sky-50', border: 'border-sky-200', label: '增益', icon: Sparkles },
-    DEFENSE: { color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', label: '防御', icon: ShieldHalf },
-};
-
-const ELEMENT_LABELS: Record<string, string> = {
-    PHYSICAL: '物理',
-    MAGICAL: '灵术',
-    TRUE: '真伤',
-    LIGHTNING: '雷',
+    ATTACK: { color: 'text-[#B83B2A]', bg: 'bg-[#FBF1EE]', border: 'border-[#E6C5BC]', label: '攻伐', icon: Swords },
+    HEAL: { color: 'text-[#1E6B52]', bg: 'bg-[#EEF6F2]', border: 'border-[#C5DDD3]', label: '调息', icon: HeartPulse },
+    BUFF: { color: 'text-[#256D85]', bg: 'bg-[#EDF5F8]', border: 'border-[#BDD7E0]', label: '增益', icon: Sparkles },
+    DEFENSE: { color: 'text-[#B57B24]', bg: 'bg-[#FBF5E8]', border: 'border-[#E5CFAA]', label: '护体', icon: ShieldHalf },
 };
 
 function getSkillMeta(type: string) {
-    return TYPE_META[type] || { color: 'text-slate-700', bg: 'bg-slate-50', border: 'border-slate-200', label: type, icon: BookOpen };
+    return TYPE_META[type] || { color: 'text-[#4C473F]', bg: 'bg-[#F4EEE2]', border: 'border-[#DCD2C1]', label: type, icon: BookOpen };
 }
 
 export const SkillsPanel: React.FC<SkillsPanelProps> = ({ onClose }) => {
-    const { gameState, engine } = useGameStore();
-    const { learnedSkills, equippedSkills, battleStats } = gameState;
+    const { gameState, engine, setDaoPath, setArtifact } = useGameStore();
+    const { learnedSkills, equippedSkills, battleStats, realm_idx, activeDaoPath, activeArtifactId } = gameState;
 
     const [selectedSkill, setSelectedSkill] = useState<string | null>(null);
     const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
     const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+    const currentDaoPath: DaoPathId = activeDaoPath || 'SWORD';
+    const currentDaoDef = DAO_PATHS[currentDaoPath] || DAO_PATHS.SWORD;
 
     const syncState = () => {
         AchievementSystem.checkAll(engine);
@@ -44,7 +42,7 @@ export const SkillsPanel: React.FC<SkillsPanelProps> = ({ onClose }) => {
         if (result.success) {
             setSelectedSlot(null);
             syncState();
-            setActionMessage({ type: 'success', text: '法术已装备。' });
+            setActionMessage({ type: 'success', text: `已将招式铭刻至法术位 ${slotIndex + 1}。` });
         } else {
             setActionMessage({ type: 'error', text: result.message });
         }
@@ -55,7 +53,7 @@ export const SkillsPanel: React.FC<SkillsPanelProps> = ({ onClose }) => {
         if (result.success) {
             if (selectedSlot === slotIndex) setSelectedSlot(null);
             syncState();
-            setActionMessage({ type: 'success', text: '法术已卸下。' });
+            setActionMessage({ type: 'success', text: `已卸下法术位 ${slotIndex + 1} 的招式。` });
         } else {
             setActionMessage({ type: 'error', text: result.message });
         }
@@ -66,12 +64,24 @@ export const SkillsPanel: React.FC<SkillsPanelProps> = ({ onClose }) => {
         ? (equippedSkills[selectedSlot ?? 0] ? SKILLS[equippedSkills[selectedSlot ?? 0] as string] : null)
         : (selectedSkill ? SKILLS[selectedSkill] : null);
 
+    const renderElementTag = (el?: CombatElement) => {
+        if (!el) return null;
+        const meta = ELEMENT_META[el] || ELEMENT_META.METAL;
+        return (
+            <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${meta.bg} ${meta.text} ${meta.border}`}>
+                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: meta.dot }} />
+                {meta.label}
+            </span>
+        );
+    };
+
     const renderSlot = (index: number) => {
         const skillId = equippedSkills[index];
         const skill = skillId ? SKILLS[skillId] : null;
         const selected = selectedSlot === index;
         const meta = getSkillMeta(skill?.type || '');
         const Icon = skill ? meta.icon : SquareDashed;
+        const elMeta = skill?.element ? ELEMENT_META[skill.element] : null;
 
         return (
             <button
@@ -80,18 +90,31 @@ export const SkillsPanel: React.FC<SkillsPanelProps> = ({ onClose }) => {
                     setSelectedSkill(null);
                     setSelectedSlot(index);
                 }}
-                className={`w-full rounded-[24px] border p-4 text-left transition-all ${selected ? 'border-indigo-300 bg-indigo-50 shadow-sm' : `bg-white hover:bg-slate-50 ${skill ? meta.border : 'border-slate-200'}`}`}
+                className={`w-full rounded-2xl border p-3 text-left transition-all ${
+                    selected
+                        ? 'border-[#1E6B52] bg-[#EDF5F1] shadow-sm'
+                        : `bg-[#FAF6EE] hover:bg-white ${skill ? meta.border : 'border-[#DFD7C8]'}`
+                }`}
             >
-                <div className="mb-2 text-[11px] tracking-[0.2em] text-slate-500">法术位 {index + 1}</div>
-                <div className="flex items-center gap-3">
-                    <div className={`flex h-12 w-12 items-center justify-center rounded-2xl border ${skill ? meta.border : 'border-slate-200'} ${skill ? meta.bg : 'bg-slate-50'}`}>
-                        <Icon className={`h-5 w-5 ${skill ? meta.color : 'text-slate-400'}`} />
+                <div className="mb-1.5 flex items-center justify-between text-[11px] text-[#7A7267]">
+                    <span>神通位 {index + 1}</span>
+                    {skill && elMeta && (
+                        <span className={`font-medium ${elMeta.text}`}>
+                            {elMeta.short} · {skill.qiCost ?? 0}珠
+                        </span>
+                    )}
+                </div>
+                <div className="flex items-center gap-2.5">
+                    <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${skill ? meta.border : 'border-[#DFD7C8]'} ${skill ? meta.bg : 'bg-[#F4EEE2]'}`}>
+                        <Icon className={`h-4 w-4 ${skill ? meta.color : 'text-[#9C9488]'}`} />
                     </div>
                     <div className="min-w-0 flex-1">
-                        <div className={`truncate text-sm font-semibold ${skill ? meta.color : 'text-slate-500'}`}>
-                            {skill ? skill.name : '未装备'}
+                        <div className={`truncate text-sm font-semibold ${skill ? 'text-[#1F2421]' : 'text-[#8C8478]'}`}>
+                            {skill ? skill.name : '空置'}
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">{skill ? meta.label : '点击后可卸下或覆盖'}</div>
+                        <div className="mt-0.5 text-[11px] text-[#6E675C]">
+                            {skill ? `${meta.label} · 破罡 ${skill.breakPower ?? 1}` : '点击选中后替换或卸下'}
+                        </div>
                     </div>
                 </div>
             </button>
@@ -99,103 +122,227 @@ export const SkillsPanel: React.FC<SkillsPanelProps> = ({ onClose }) => {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
-            <div className="flex h-[84vh] w-full max-w-7xl overflow-hidden rounded-[32px] border border-slate-200 bg-[linear-gradient(180deg,#ffffff,#f8fafc)] shadow-[0_40px_120px_rgba(15,23,42,0.32)]">
-                <aside className="flex w-full max-w-[320px] shrink-0 flex-col border-r border-slate-200 bg-slate-50/80 p-6">
-                    <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2421]/45 p-4 backdrop-blur-sm">
+            <div className="flex h-[88vh] max-h-[820px] w-full max-w-7xl overflow-hidden rounded-[28px] border border-[#D4CBB8] bg-[#F6F1E7] text-[#1F2421] shadow-[0_32px_90px_rgba(31,36,33,0.34)]">
+                {/* 左侧：6 个神通装备槽 */}
+                <aside className="flex w-full max-w-[300px] shrink-0 flex-col border-r border-[#DFD7C8] bg-[#F3EDE1] p-5">
+                    <div className="rounded-2xl border border-[#DFD7C8] bg-[#FAF6EE] p-4 shadow-sm">
                         <div className="flex items-center gap-3">
-                            <div className="flex h-14 w-14 items-center justify-center rounded-[22px] border border-indigo-200 bg-indigo-50">
-                                <BookOpen className="h-6 w-6 text-indigo-600" />
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#C7DBD3] bg-[#E8F3EE] text-[#1E6B52]">
+                                <BookOpen className="h-5 w-5" />
                             </div>
                             <div>
-                                <div className="text-lg font-semibold text-slate-800">功法与法术</div>
-                                <div className="mt-1 text-sm text-slate-500">统一管理已领悟能力</div>
+                                <div className="font-serif text-lg font-semibold text-[#1F2421]">功法与神通</div>
+                                <div className="text-xs text-[#6E675C]">主修道途 · 法宝 · 6 槽阵列</div>
                             </div>
                         </div>
-                        <div className="mt-5 grid grid-cols-2 gap-2">
-                            <div className="rounded-2xl border border-sky-200 bg-sky-50 px-3 py-3">
-                                <div className="text-[11px] tracking-[0.2em] text-sky-700">法术上限</div>
-                                <div className="mt-2 text-lg font-semibold text-sky-800">4 个</div>
+                        <div className="mt-3 grid grid-cols-2 gap-2 font-mono tabular-nums">
+                            <div className="rounded-xl border border-[#DFD7C8] bg-[#F5EFE3] px-3 py-2">
+                                <div className="text-[10px] text-[#7A7267]">神通位</div>
+                                <div className="mt-0.5 text-sm font-semibold text-[#1E6B52]">
+                                    {equippedSkills.filter(Boolean).length} / 6
+                                </div>
                             </div>
-                            <div className="rounded-2xl border border-violet-200 bg-violet-50 px-3 py-3">
-                                <div className="text-[11px] tracking-[0.2em] text-violet-700">MAX MP</div>
-                                <div className="mt-2 text-lg font-mono font-semibold text-violet-800">{battleStats.MAX_MP}</div>
+                            <div className="rounded-xl border border-[#DFD7C8] bg-[#F5EFE3] px-3 py-2">
+                                <div className="text-[10px] text-[#7A7267]">灵力上限</div>
+                                <div className="mt-0.5 text-sm font-semibold text-[#256D85]">{battleStats.MAX_MP}</div>
                             </div>
                         </div>
                     </div>
 
-                    <div className="mt-4 space-y-3">
-                        {[0, 1, 2, 3].map(renderSlot)}
+                    <div className="custom-scrollbar mt-4 flex-1 space-y-2 overflow-y-auto pr-1">
+                        {[0, 1, 2, 3, 4, 5].map(renderSlot)}
                     </div>
                 </aside>
 
+                {/* 中间与右侧 */}
                 <section className="flex min-w-0 flex-1 flex-col">
-                    <div className="border-b border-slate-200 bg-white px-6 py-5">
-                        <div className="flex flex-wrap items-center justify-between gap-4">
-                            <div>
-                                <div className="text-[11px] tracking-[0.24em] text-slate-400">能力管理</div>
-                                <div className="mt-2 text-2xl font-semibold text-slate-900">已领悟法术</div>
-                            </div>
-                            <button onClick={onClose} className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-500 transition-colors hover:border-red-200 hover:text-red-500">
-                                关闭
-                            </button>
+                    <header className="flex items-center justify-between border-b border-[#DFD7C8] bg-[#FAF6EE] px-6 py-4">
+                        <div>
+                            <div className="text-[11px] tracking-[0.2em] text-[#7A7267]">修仙流派整备</div>
+                            <h2 className="mt-0.5 font-serif text-xl font-semibold text-[#1F2421]">
+                                道途心法 · 本命法宝 · 已悟神通
+                            </h2>
                         </div>
-                    </div>
+                        <button
+                            onClick={onClose}
+                            className="flex items-center gap-1 rounded-full border border-[#D4CBB8] bg-[#FAF6EE] px-3.5 py-1.5 text-xs font-medium text-[#5A5349] transition-colors hover:border-[#B83B2A] hover:text-[#B83B2A]"
+                        >
+                            <X className="h-3.5 w-3.5" />
+                            关闭
+                        </button>
+                    </header>
 
                     {actionMessage && (
-                        <div className={`mx-6 mt-4 rounded-2xl border px-4 py-3 text-sm ${actionMessage.type === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}`}>
+                        <div
+                            className={`mx-6 mt-3 rounded-xl border px-4 py-2.5 text-xs font-medium ${
+                                actionMessage.type === 'success'
+                                    ? 'border-[#C2DDD2] bg-[#ECF5F0] text-[#1E6B52]'
+                                    : 'border-[#E5C2B8] bg-[#FBEEEA] text-[#B83B2A]'
+                            }`}
+                        >
                             {actionMessage.text}
                         </div>
                     )}
 
-                    <div className="grid min-h-0 flex-1 xl:grid-cols-[minmax(0,1fr)_340px]">
-                        <div className="custom-scrollbar overflow-y-auto p-6">
-                            <div className="mb-4 flex items-center justify-between">
-                                <div className="text-sm text-slate-500">共领悟 {learnedSkills.length} 门法术</div>
-                                <div className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-500">点击法术查看详情或装备</div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-                                {learnedSkills.map((skillId) => {
-                                    const skill = SKILLS[skillId];
-                                    if (!skill) return null;
-                                    const selected = selectedSkill === skillId && !isSlotSelected;
-                                    const equipped = equippedSkills.includes(skillId);
-                                    const meta = getSkillMeta(skill.type);
-                                    const Icon = meta.icon;
-
-                                    return (
-                                        <button
-                                            key={skillId}
-                                            onClick={() => {
-                                                setSelectedSlot(null);
-                                                setSelectedSkill(skillId);
-                                            }}
-                                            className={`relative rounded-[28px] border p-4 text-left transition-all ${selected ? 'border-indigo-300 bg-indigo-50 shadow-sm' : `${meta.border} ${meta.bg} hover:shadow-sm`}`}
-                                        >
-                                            {equipped && (
-                                                <div className="absolute right-3 top-3 rounded-full border border-indigo-200 bg-white px-2 py-1 text-[10px] text-indigo-700">
-                                                    已装备
-                                                </div>
-                                            )}
-                                            <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border bg-white ${meta.border}`}>
-                                                <Icon className={`h-6 w-6 ${meta.color}`} />
-                                            </div>
-                                            <div className={`mt-4 text-sm font-semibold ${meta.color}`}>{skill.name}</div>
-                                            <div className="mt-1 text-xs text-slate-500">{meta.label} · {skill.target}</div>
-                                        </button>
-                                    );
-                                })}
-
-                                {learnedSkills.length === 0 && (
-                                    <div className="col-span-full rounded-[28px] border border-dashed border-slate-200 bg-slate-50 px-6 py-12 text-center">
-                                        <div className="text-lg font-semibold text-slate-700">暂未领悟法术</div>
-                                        <div className="mt-2 text-sm text-slate-500">后续通过剧情、宗门与奇遇可以逐步解锁。</div>
+                    <div className="grid min-h-0 flex-1 xl:grid-cols-[minmax(0,1fr)_330px]">
+                        <div className="custom-scrollbar space-y-5 overflow-y-auto p-5">
+                            {/* 一、五大道途选择 */}
+                            <div className="rounded-2xl border border-[#DFD7C8] bg-[#FAF6EE] p-4 shadow-sm">
+                                <div className="mb-3 flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <Compass className="h-4 w-4 text-[#1E6B52]" />
+                                        <span className="font-serif text-base font-semibold text-[#1F2421]">五大道途心法</span>
                                     </div>
-                                )}
+                                    <span className="text-xs text-[#6E675C]">当前主修：{currentDaoDef.name}</span>
+                                </div>
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                                    {(Object.keys(DAO_PATHS) as DaoPathId[]).map((id) => {
+                                        const dao = DAO_PATHS[id];
+                                        const active = currentDaoPath === id;
+                                        return (
+                                            <button
+                                                key={id}
+                                                onClick={() => {
+                                                    setDaoPath(id);
+                                                    setActionMessage({ type: 'success', text: `已转修【${dao.name}】道途。` });
+                                                }}
+                                                className={`rounded-xl border p-2.5 text-left transition-all ${
+                                                    active
+                                                        ? 'border-[#1E6B52] bg-[#EAF3EF] shadow-sm'
+                                                        : 'border-[#E2DACB] bg-[#F7F2E7] hover:border-[#B5A994] hover:bg-white'
+                                                }`}
+                                            >
+                                                <div className="flex items-center justify-between gap-1">
+                                                    <span className="text-xs font-semibold text-[#1F2421]">{dao.title}</span>
+                                                    {renderElementTag(dao.primaryElement)}
+                                                </div>
+                                                <div className="mt-1 text-[11px] font-medium text-[#1E6B52]">{dao.name}</div>
+                                                <div className="mt-1 text-[10px] leading-snug text-[#6A6358] line-clamp-2">{dao.passiveDesc}</div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                                <div className="mt-2.5 rounded-xl border border-[#E6DDD0] bg-[#F4EEE2] px-3 py-2 text-xs text-[#4C453D]">
+                                    <strong className="text-[#1E6B52]">{currentDaoDef.name}心法机制：</strong>
+                                    {currentDaoDef.passiveDesc}
+                                </div>
+                            </div>
+
+                            {/* 二、本命法宝温养 */}
+                            <div className="rounded-2xl border border-[#DFD7C8] bg-[#FAF6EE] p-4 shadow-sm">
+                                <div className="mb-3 flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <Sparkles className="h-4 w-4 text-[#B57B24]" />
+                                        <span className="font-serif text-base font-semibold text-[#1F2421]">本命法宝温养</span>
+                                    </div>
+                                    <span className="text-xs text-[#6E675C]">战中积满 100% 蓄势即可祭出</span>
+                                </div>
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                    {COMBAT_ARTIFACTS.map((art) => {
+                                        const locked = realm_idx < (art.minRealmIdx ?? 0);
+                                        const active = (activeArtifactId || COMBAT_ARTIFACTS[0].id) === art.id;
+                                        return (
+                                            <button
+                                                key={art.id}
+                                                disabled={locked}
+                                                onClick={() => {
+                                                    setArtifact(art.id);
+                                                    setActionMessage({ type: 'success', text: `已将本命法宝切换为【${art.name}】。` });
+                                                }}
+                                                className={`rounded-xl border p-3 text-left transition-all ${
+                                                    locked
+                                                        ? 'cursor-not-allowed border-[#E6DFD2] bg-[#EFE9DC]/60 opacity-60'
+                                                        : active
+                                                            ? 'border-[#B57B24] bg-[#FCF6E8] shadow-sm'
+                                                            : 'border-[#E2DACB] bg-[#F7F2E7] hover:border-[#B5A994] hover:bg-white'
+                                                }`}
+                                            >
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="text-xs font-semibold text-[#1F2421]">{art.name}</span>
+                                                    <div className="flex items-center gap-1.5">
+                                                        {renderElementTag(art.element)}
+                                                        {locked && (
+                                                            <span className="rounded bg-[#E5DDD0] px-1.5 py-0.5 text-[10px] text-[#6E675C]">
+                                                                筑基解锁
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                <div className="mt-1 text-[11px] leading-relaxed text-[#625B51]">{art.description}</div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* 三、已领悟神通库 */}
+                            <div>
+                                <div className="mb-3 flex items-center justify-between">
+                                    <span className="font-serif text-base font-semibold text-[#1F2421]">
+                                        已领悟神通 ({learnedSkills.length})
+                                    </span>
+                                    <span className="text-xs text-[#7A7267]">点击招式查看五行破罡参数与装配</span>
+                                </div>
+                                <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                                    {learnedSkills.map((skillId) => {
+                                        const skill = SKILLS[skillId];
+                                        if (!skill) return null;
+                                        const selected = selectedSkill === skillId && !isSlotSelected;
+                                        const equipped = equippedSkills.includes(skillId);
+                                        const meta = getSkillMeta(skill.type);
+                                        const Icon = meta.icon;
+
+                                        return (
+                                            <button
+                                                key={skillId}
+                                                onClick={() => {
+                                                    setSelectedSlot(null);
+                                                    setSelectedSkill(skillId);
+                                                }}
+                                                className={`relative rounded-2xl border p-3.5 text-left transition-all ${
+                                                    selected
+                                                        ? 'border-[#1E6B52] bg-[#EDF5F1] shadow-sm'
+                                                        : `bg-[#FAF6EE] hover:bg-white hover:shadow-sm ${meta.border}`
+                                                }`}
+                                            >
+                                                {equipped && (
+                                                    <div className="absolute right-3 top-3 rounded-full border border-[#BBD6CA] bg-[#E8F3EE] px-2 py-0.5 text-[10px] font-medium text-[#1E6B52]">
+                                                        已装配
+                                                    </div>
+                                                )}
+                                                <div className="flex items-center gap-2.5">
+                                                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl border bg-white ${meta.border}`}>
+                                                        <Icon className={`h-5 w-5 ${meta.color}`} />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <div className="truncate text-sm font-semibold text-[#1F2421]">{skill.name}</div>
+                                                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                                                            {renderElementTag(skill.element || 'METAL')}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div className="mt-2.5 flex items-center justify-between font-mono text-[11px] tabular-nums text-[#6E675C]">
+                                                    <span>灵珠 {skill.qiCost ?? 0}</span>
+                                                    <span>破罡 {skill.breakPower ?? 1}</span>
+                                                    <span>{skill.costAmount} {skill.costType}</span>
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+
+                                    {learnedSkills.length === 0 && (
+                                        <div className="col-span-full rounded-2xl border border-dashed border-[#D4CBB8] bg-[#FAF6EE] px-6 py-10 text-center">
+                                            <div className="text-base font-semibold text-[#4C473F]">暂未领悟神通</div>
+                                            <div className="mt-1 text-xs text-[#7A7267]">突破境界、加入宗门或历练奇遇可逐步习得功法。</div>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </div>
 
-                        <aside className="border-l border-slate-200 bg-slate-50/80 p-6">
+                        {/* 右侧：招式详情与 6 槽装配 */}
+                        <aside className="flex flex-col border-l border-[#DFD7C8] bg-[#F3EDE1] p-5">
                             {selectedSkillDef ? (
                                 <div className="flex h-full flex-col">
                                     {(() => {
@@ -203,53 +350,55 @@ export const SkillsPanel: React.FC<SkillsPanelProps> = ({ onClose }) => {
                                         const Icon = meta.icon;
                                         return (
                                             <>
-                                                <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
-                                                    <div className={`flex h-20 w-20 items-center justify-center rounded-[24px] border ${meta.border} ${meta.bg}`}>
-                                                        <Icon className={`h-10 w-10 ${meta.color}`} />
+                                                <div className="rounded-2xl border border-[#DFD7C8] bg-[#FAF6EE] p-4 shadow-sm">
+                                                    <div className={`flex h-14 w-14 items-center justify-center rounded-2xl border ${meta.border} ${meta.bg}`}>
+                                                        <Icon className={`h-7 w-7 ${meta.color}`} />
                                                     </div>
-                                                    <div className={`mt-4 text-2xl font-semibold ${meta.color}`}>{selectedSkillDef.name}</div>
-                                                    <div className="mt-2 flex flex-wrap gap-2">
-                                                        <span className={`rounded-full border px-3 py-1 text-xs ${meta.border} ${meta.bg} ${meta.color}`}>{meta.label}</span>
-                                                        <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-600">{selectedSkillDef.target}</span>
+                                                    <div className="mt-3 font-serif text-xl font-semibold text-[#1F2421]">
+                                                        {selectedSkillDef.name}
                                                     </div>
-                                                    <div className="mt-4 text-sm leading-6 text-slate-600">{selectedSkillDef.description}</div>
+                                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                                        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${meta.border} ${meta.bg} ${meta.color}`}>
+                                                            {meta.label}
+                                                        </span>
+                                                        {renderElementTag(selectedSkillDef.element || 'METAL')}
+                                                    </div>
+                                                    <div className="mt-3 text-xs leading-6 text-[#5A5349]">
+                                                        {selectedSkillDef.description}
+                                                    </div>
                                                 </div>
 
-                                                <div className="mt-4 rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
-                                                    <div className="mb-3 text-sm font-semibold text-slate-800">法术参数</div>
-                                                    <div className="grid grid-cols-2 gap-2">
-                                                        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
-                                                            <div className="text-[11px] text-slate-500">消耗类型</div>
-                                                            <div className="mt-2 text-sm font-mono text-slate-800">{selectedSkillDef.costType}</div>
+                                                <div className="mt-3 rounded-2xl border border-[#DFD7C8] bg-[#FAF6EE] p-4 shadow-sm">
+                                                    <div className="mb-2.5 text-xs font-semibold text-[#1F2421]">五行破罡参数</div>
+                                                    <div className="grid grid-cols-2 gap-2 font-mono tabular-nums">
+                                                        <div className="rounded-xl border border-[#EAE2D3] bg-[#F5EFE3] px-3 py-2">
+                                                            <div className="text-[10px] text-[#7A7267]">消耗灵珠</div>
+                                                            <div className="mt-0.5 text-sm font-semibold text-[#1F2421]">{selectedSkillDef.qiCost ?? 0} 枚</div>
                                                         </div>
-                                                        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
-                                                            <div className="text-[11px] text-slate-500">消耗数值</div>
-                                                            <div className="mt-2 text-sm font-mono text-slate-800">{selectedSkillDef.costAmount}</div>
+                                                        <div className="rounded-xl border border-[#EAE2D3] bg-[#F5EFE3] px-3 py-2">
+                                                            <div className="text-[10px] text-[#7A7267]">破罡威力</div>
+                                                            <div className="mt-0.5 text-sm font-semibold text-[#B57B24]">{selectedSkillDef.breakPower ?? 1} 层</div>
                                                         </div>
-                                                        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
-                                                            <div className="text-[11px] text-slate-500">调息</div>
-                                                            <div className="mt-2 text-sm font-mono text-slate-800">{selectedSkillDef.cooldown}</div>
+                                                        <div className="rounded-xl border border-[#EAE2D3] bg-[#F5EFE3] px-3 py-2">
+                                                            <div className="text-[10px] text-[#7A7267]">精力/气血耗</div>
+                                                            <div className="mt-0.5 text-sm font-semibold text-[#256D85]">
+                                                                {selectedSkillDef.costAmount} {selectedSkillDef.costType}
+                                                            </div>
                                                         </div>
-                                                        <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
-                                                            <div className="text-[11px] text-slate-500">伤害属性</div>
-                                                            <div className="mt-2 text-sm font-mono text-slate-800">{ELEMENT_LABELS[selectedSkillDef.damageType || ''] || (selectedSkillDef.damageType || '无')}</div>
+                                                        <div className="rounded-xl border border-[#EAE2D3] bg-[#F5EFE3] px-3 py-2">
+                                                            <div className="text-[10px] text-[#7A7267]">调息回合</div>
+                                                            <div className="mt-0.5 text-sm font-semibold text-[#1F2421]">{selectedSkillDef.cooldown}</div>
                                                         </div>
                                                         {selectedSkillDef.powerMultiplier && (
-                                                            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
-                                                                <div className="text-[11px] text-slate-500">威力倍率</div>
-                                                                <div className="mt-2 text-sm font-mono text-slate-800">x{selectedSkillDef.powerMultiplier}</div>
+                                                            <div className="rounded-xl border border-[#EAE2D3] bg-[#F5EFE3] px-3 py-2">
+                                                                <div className="text-[10px] text-[#7A7267]">威力倍率</div>
+                                                                <div className="mt-0.5 text-sm font-semibold text-[#B83B2A]">×{selectedSkillDef.powerMultiplier}</div>
                                                             </div>
                                                         )}
                                                         {selectedSkillDef.healMultiplier && (
-                                                            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
-                                                                <div className="text-[11px] text-slate-500">治疗倍率</div>
-                                                                <div className="mt-2 text-sm font-mono text-slate-800">x{selectedSkillDef.healMultiplier}</div>
-                                                            </div>
-                                                        )}
-                                                        {selectedSkillDef.flatDamage && (
-                                                            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
-                                                                <div className="text-[11px] text-slate-500">固定伤害</div>
-                                                                <div className="mt-2 text-sm font-mono text-slate-800">+{selectedSkillDef.flatDamage}</div>
+                                                            <div className="rounded-xl border border-[#EAE2D3] bg-[#F5EFE3] px-3 py-2">
+                                                                <div className="text-[10px] text-[#7A7267]">回春倍率</div>
+                                                                <div className="mt-0.5 text-sm font-semibold text-[#1E6B52]">×{selectedSkillDef.healMultiplier}</div>
                                                             </div>
                                                         )}
                                                     </div>
@@ -261,31 +410,38 @@ export const SkillsPanel: React.FC<SkillsPanelProps> = ({ onClose }) => {
                                     <div className="mt-auto pt-4">
                                         {isSlotSelected ? (
                                             <button
-                                                className="w-full rounded-2xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-rose-500"
+                                                className="w-full rounded-xl bg-[#B83B2A] px-4 py-2.5 text-xs font-semibold text-[#FAF6EE] transition-colors hover:bg-[#9D2E20]"
                                                 onClick={() => handleUnequipSkill(selectedSlot)}
                                             >
-                                                卸下法术
+                                                卸下此神通位
                                             </button>
                                         ) : (
-                                            <div className="space-y-3">
+                                            <div className="space-y-2">
                                                 {!equippedSkills.includes(selectedSkillDef.id) ? (
                                                     <>
-                                                        <div className="text-center text-xs text-slate-500">选择一个法术位进行装备</div>
-                                                        <div className="grid grid-cols-4 gap-2">
-                                                            {[0, 1, 2, 3].map((slot) => (
+                                                        <div className="text-center text-xs text-[#6E675C]">点击数字选择 6 个神通位之一进行铭刻</div>
+                                                        <div className="grid grid-cols-3 gap-2">
+                                                            {[0, 1, 2, 3, 4, 5].map((slot) => (
                                                                 <button
                                                                     key={slot}
                                                                     onClick={() => handleEquipSkill(selectedSkillDef.id, slot)}
-                                                                    className={`rounded-2xl px-3 py-3 text-sm font-semibold transition-colors ${equippedSkills[slot] ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50' : 'bg-indigo-600 text-white hover:bg-indigo-500'}`}
+                                                                    className={`rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors ${
+                                                                        equippedSkills[slot]
+                                                                            ? 'border border-[#D8CBB8] bg-[#FAF6EE] text-[#4C453D] hover:bg-white'
+                                                                            : 'bg-[#1E6B52] text-[#FAF6EE] hover:bg-[#175541]'
+                                                                    }`}
                                                                 >
-                                                                    {slot + 1}
+                                                                    槽位 {slot + 1}
                                                                 </button>
                                                             ))}
                                                         </div>
                                                     </>
                                                 ) : (
-                                                    <button className="w-full rounded-2xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-500" disabled>
-                                                        该法术已装备
+                                                    <button
+                                                        className="w-full rounded-xl border border-[#D8CBB8] bg-[#EAE2D3] px-4 py-2.5 text-xs font-medium text-[#7A7267]"
+                                                        disabled
+                                                    >
+                                                        该神通已在装配中
                                                     </button>
                                                 )}
                                             </div>
@@ -293,12 +449,14 @@ export const SkillsPanel: React.FC<SkillsPanelProps> = ({ onClose }) => {
                                     </div>
                                 </div>
                             ) : (
-                                <div className="flex h-full flex-col items-center justify-center rounded-[28px] border border-dashed border-slate-200 bg-white px-6 text-center">
-                                    <div className="flex h-16 w-16 items-center justify-center rounded-[24px] border border-slate-200 bg-slate-50">
-                                        <BookOpen className="h-7 w-7 text-slate-400" />
+                                <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#D4CBB8] bg-[#FAF6EE] px-6 text-center">
+                                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#DFD7C8] bg-[#F4EEE2]">
+                                        <BookOpen className="h-6 w-6 text-[#8C8478]" />
                                     </div>
-                                    <div className="mt-4 text-lg font-semibold text-slate-700">选择法术查看详情</div>
-                                    <div className="mt-2 text-sm leading-6 text-slate-500">左侧管理装备栏，中间挑选法术，右侧查看效果并执行装备操作。</div>
+                                    <div className="mt-4 font-serif text-base font-semibold text-[#1F2421]">择一神通查看详情</div>
+                                    <div className="mt-2 text-xs leading-6 text-[#6E675C]">
+                                        先选定「主修道途」与「本命法宝」，再将契合五行弱点的神通铭刻进左侧 6 个神通位。
+                                    </div>
                                 </div>
                             )}
                         </aside>

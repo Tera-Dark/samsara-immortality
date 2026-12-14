@@ -103,12 +103,12 @@ export const MarketPanel: React.FC<MarketPanelProps> = ({ onClose }) => {
                         </div>
                     ) : (
                         <div className="space-y-2">
-                            {inventory.map(slot => {
+                            {inventory.map((slot, index) => {
                                 const item = ITEMS[slot.itemId];
                                 if (!item) return null;
                                 const sellPrice = Math.floor(item.value * 0.5); // Markdown
                                 return (
-                                    <div key={slot.itemId} className="flex justify-between items-center bg-slate-50 border border-slate-200 p-3 rounded">
+                                    <div key={`${slot.itemId}-${index}`} className="flex justify-between items-center bg-slate-50 border border-slate-200 p-3 rounded">
                                         <div>
                                             <div className="font-bold text-slate-700">{item.name} x{slot.count}</div>
                                             <div className="text-xs text-slate-500">{item.description}</div>

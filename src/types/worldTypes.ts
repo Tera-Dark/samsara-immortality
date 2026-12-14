@@ -1,4 +1,9 @@
 
+import type { HexCoord, HexWorldState } from './hexTypes';
+import type { WorldChronicleEntry, WorldPhenomenon } from './worldSimTypes';
+export * from './hexTypes';
+export * from './worldSimTypes';
+
 // 1. World Configuration
 export interface WorldConfig {
     seed: number;
@@ -43,6 +48,10 @@ export interface WorldSnapshot {
     activeWorldEvents: any[];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     pastWorldEvents: any[];
+    hexWorld?: HexWorldState;
+    chronicle?: WorldChronicleEntry[];
+    activePhenomenon?: WorldPhenomenon | null;
+    lastSimMonth?: number;
 }
 
 export interface Coordinate {
@@ -131,6 +140,13 @@ export interface Sect {
     treasury?: number;
     entryRealmRequirement?: number;
     traits?: string[];
+    // 统一宗门运行时配置（与 SectData 对齐）
+    minRealmIdx?: number;
+    requirements?: { stat: string; min: number }[];
+    ranks?: import('../data/sects').SectRank[];
+    missions?: import('../data/sects').SectMission[];
+    shopItems?: { itemId: string; contributionCost: number }[];
+    tags?: string[];
 }
 
 export interface SectRelation {
@@ -159,6 +175,8 @@ export interface WorldNPC {
     position: SectPosition;
     locationId?: string; // Where they are currently
     currentLocationId?: string;
+    zhouId?: string;
+    hexCoord?: HexCoord;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     stats?: any; // Simplified stats for world simulation
     personality: string[];

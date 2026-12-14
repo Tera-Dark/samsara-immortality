@@ -10,6 +10,7 @@ interface UIState {
     settings: {
         volume: number;
         theme: 'light' | 'dark';
+        fontScale: 'normal' | 'large';
     };
     showCharacterSheet: boolean;
     showInventory: boolean;
@@ -23,6 +24,7 @@ interface UIState {
     // Actions
     setScene: (scene: SceneType) => void;
     setVolume: (vol: number) => void;
+    setFontScale: (scale: 'normal' | 'large') => void;
     toggleCharacterSheet: (show?: boolean) => void;
     toggleInventory: (show?: boolean) => void;
     toggleSkills: (show?: boolean) => void;
@@ -40,7 +42,8 @@ export const useUIStore = create<UIState>()(
             previousScene: null,
             settings: {
                 volume: 50,
-                theme: 'dark'
+                theme: 'light',
+                fontScale: 'normal',
             },
             showCharacterSheet: false,
             inspectTarget: null,
@@ -63,6 +66,7 @@ export const useUIStore = create<UIState>()(
             })),
 
             setVolume: (vol) => set((state) => ({ settings: { ...state.settings, volume: vol } })),
+            setFontScale: (fontScale) => set((state) => ({ settings: { ...state.settings, fontScale } })),
 
             toggleCharacterSheet: (show) => set((state) => ({
                 showCharacterSheet: show !== undefined ? show : !state.showCharacterSheet,
@@ -82,7 +86,18 @@ export const useUIStore = create<UIState>()(
         }),
         {
             name: 'aeon-ui-storage',
-            partialize: (state) => ({ settings: state.settings }), // Only persist settings
+            partialize: (state) => ({ settings: state.settings }),
+            merge: (persistedState, currentState) => {
+                const persisted = persistedState as Partial<UIState> | undefined;
+                return {
+                    ...currentState,
+                    settings: {
+                        ...currentState.settings,
+                        ...(persisted?.settings || {}),
+                        fontScale: persisted?.settings?.fontScale === 'large' ? 'large' : 'normal',
+                    },
+                };
+            },
         }
     )
 );

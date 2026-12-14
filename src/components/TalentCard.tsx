@@ -115,7 +115,7 @@ export const TalentCard = ({ talent, selected, onClick }: TalentCardProps) => {
         >
             {/* 顶部：品阶标签 + 选中标记 */}
             <div className="flex items-center justify-between mb-4">
-                <div className={`text-sm font-mono px-3 py-1.5 rounded-md ${style.labelBg} tracking-wider flex items-center gap-1.5 text-outlined`}>
+                <div className={`text-sm font-mono px-3 py-1.5 rounded-md ${style.labelBg} tracking-wider flex items-center gap-1.5`}>
                     <IconComponent className="w-4 h-4" strokeWidth={2} />
                     <span>{style.label}</span>
                 </div>
@@ -128,12 +128,12 @@ export const TalentCard = ({ talent, selected, onClick }: TalentCardProps) => {
             </div>
 
             {/* 命格名称 */}
-            <h3 className={`text-2xl font-bold mb-3 tracking-widest leading-tight ${style.titleColor} transition-colors text-outlined-strong`} style={{ fontFamily: '"Ma Shan Zheng", serif' }}>
+            <h3 className={`text-2xl font-serif font-bold mb-3 tracking-wide leading-tight ${style.titleColor} transition-colors`}>
                 {talent.name}
             </h3>
 
             {/* 命格描述 */}
-            <p className={`text-base ${style.descColor} leading-relaxed flex-1 transition-opacity text-outlined`}>
+            <p className={`text-base ${style.descColor} leading-relaxed flex-1 transition-opacity`}>
                 {talent.description}
             </p>
 

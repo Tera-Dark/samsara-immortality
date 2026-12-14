@@ -39,14 +39,15 @@ export function deepMerge<T>(target: any, source: any): T {
     return output as T;
 }
 
-export function generateName(gender: 'M' | 'F' = 'M'): string {
-    const surname = SURNAMES[Math.floor(Math.random() * SURNAMES.length)];
+export function generateName(gender: 'M' | 'F' = 'M', rng?: { next: () => number }): string {
+    const nextRand = () => (rng ? rng.next() : Math.random());
+    const surname = SURNAMES[Math.floor(nextRand() * SURNAMES.length)];
     const namePool = gender === 'M' ? MALE_POOL : FEMALE_POOL;
     // 1 or 2 character given name
-    const len = Math.random() > 0.3 ? 2 : 1;
+    const len = nextRand() > 0.3 ? 2 : 1;
     let givenName = "";
     for (let i = 0; i < len; i++) {
-        givenName += namePool[Math.floor(Math.random() * namePool.length)];
+        givenName += namePool[Math.floor(nextRand() * namePool.length)];
     }
     return surname + givenName;
 }

@@ -6,11 +6,15 @@
 
 import type { GameEngine } from '../GameEngine';
 import {
+    ABODE_FORMATIONS,
     ABODE_LEVELS,
     HERB_SEEDS,
+    type AbodeFormationKey,
+    type AbodeFormations,
     type AbodeState,
     type HerbSeed,
 } from '../../data/abode';
+import { hexKey } from '../hex/HexMath';
 import { ITEMS } from '../../data/items';
 import { InventorySystem } from './InventorySystem';
 
@@ -26,7 +30,24 @@ export class AbodeSystem {
      */
     static getAbodeState(engine: GameEngine): AbodeState {
         if (!engine.state.abode) {
-            engine.state.abode = { level: 0, plots: [] };
+            const legacyHome = engine.state.home;
+            const migratedLevel = legacyHome && legacyHome.level > 1 ? Math.min(4, legacyHome.level) : 0;
+            const plotsCount = ABODE_LEVELS[migratedLevel]?.maxPlots || 0;
+            engine.state.abode = {
+                level: migratedLevel,
+                name: legacyHome?.name,
+                plots: Array.from({ length: plotsCount }, () => ({
+                    herbId: null,
+                    growthMonths: 0,
+                    mature: false,
+                    mutated: false,
+                })),
+                formations: { spiritGather: 0, alchemyFurnace: 0, guardianArray: 0 },
+                resources: legacyHome?.resources ? { ...legacyHome.resources } : {},
+            };
+        }
+        if (!engine.state.abode.formations) {
+            engine.state.abode.formations = { spiritGather: 0, alchemyFurnace: 0, guardianArray: 0 };
         }
         return engine.state.abode;
     }
@@ -71,16 +92,25 @@ export class AbodeSystem {
             return { success: false, message: `境界不足，需要至少达到更高的修为才能升级。` };
         }
 
-        const money = engine.state.attributes.MONEY || 0;
+        const money = InventorySystem.getMoney(engine);
         if (money < nextLevel.upgradeCost) {
             return { success: false, message: `灵石不足，需要 ${nextLevel.upgradeCost} 灵石 (当前: ${money})。` };
         }
 
         // 消耗灵石
-        engine.state.attributes.MONEY = money - nextLevel.upgradeCost;
+        InventorySystem.spendMoney(engine, nextLevel.upgradeCost);
 
-        // 升级
+        // 升级并绑定当前大地图位置
         abode.level = nextLevel.level;
+        abode.name = nextLevel.name;
+        if (engine.state.playerHex) {
+            abode.locationZhouId = engine.state.playerHex.zhouId;
+            abode.locationCoord = { q: engine.state.playerHex.q, r: engine.state.playerHex.r };
+        }
+        if (engine.state.home) {
+            engine.state.home.level = nextLevel.level;
+            engine.state.home.name = nextLevel.name;
+        }
 
         // 确保灵田数组大小正确（新增空田）
         while (abode.plots.length < nextLevel.maxPlots) {
@@ -90,6 +120,7 @@ export class AbodeSystem {
         const timeStr = engine.getTimeStr();
         const logMsg = `${timeStr}【洞府】恭喜！你的洞府升级为「${nextLevel.name}」。修炼加速 +${Math.round(nextLevel.cultivationBonus * 100)}%，灵田上限 ${nextLevel.maxPlots} 块。`;
         engine.state.history.push(logMsg);
+        engine.eventBus?.emit({ type: 'ABODE_CHANGED', level: abode.level, action: 'UPGRADE' });
 
         return { success: true, message: logMsg };
     }
@@ -248,10 +279,90 @@ export class AbodeSystem {
     }
 
     /**
-     * 获取洞府的修炼加成倍率
+     * 获取洞府的修炼加成倍率（洞府品阶 + 聚灵大阵 + 迁址地脉倍率）
      */
     static getCultivationBonus(engine: GameEngine): number {
+        const abode = this.getAbodeState(engine);
         const level = this.getCurrentLevel(engine);
-        return level.cultivationBonus;
+        const formations: AbodeFormations = abode.formations || { spiritGather: 0, alchemyFurnace: 0, guardianArray: 0 };
+        const formationBonus = (formations.spiritGather || 0) * 0.12;
+        const veinBonus = Math.max(0, (abode.locationSpiritMultiplier || 1) - 1);
+        return level.cultivationBonus + formationBonus + veinBonus;
+    }
+
+    static getAlchemyBonuses(engine: GameEngine): { successBonus: number; perfectBonus: number } {
+        const abode = this.getAbodeState(engine);
+        const furnaceLvl = abode.formations?.alchemyFurnace || 0;
+        return {
+            successBonus: furnaceLvl * 0.08,
+            perfectBonus: furnaceLvl * 0.05,
+        };
+    }
+
+    static getTribulationDefense(engine: GameEngine): { atkReduction: number; bonusShield: number } {
+        const abode = this.getAbodeState(engine);
+        const guardianLvl = abode.formations?.guardianArray || 0;
+        return {
+            atkReduction: Math.min(0.42, guardianLvl * 0.12),
+            bonusShield: guardianLvl * 60,
+        };
+    }
+
+    static relocateAbodeToCurrentHex(engine: GameEngine): AbodeActionResult {
+        const abode = this.getAbodeState(engine);
+        if (abode.level <= 0) {
+            return { success: false, message: '尚未开辟洞府，请先将洞府升级至【简陋山洞】以上。' };
+        }
+        const pos = engine.state.playerHex;
+        const hexWorld = engine.state.world?.hexWorld;
+        if (!pos || !hexWorld || !hexWorld.zhous[pos.zhouId]) {
+            return { success: false, message: '当前大地图坐标尚未落定，无法迁府。' };
+        }
+        const zhou = hexWorld.zhous[pos.zhouId];
+        const tile = zhou.tiles[hexKey(pos.q, pos.r)];
+        if (!tile) {
+            return { success: false, message: '无法读取当前地块灵脉数据。' };
+        }
+
+        const density = tile.spiritDensity || 1;
+        const veinMult = Number(Math.max(1.0, Math.min(1.45, 0.92 + density * 0.18)).toFixed(2));
+        abode.locationZhouId = pos.zhouId;
+        abode.locationCoord = { q: pos.q, r: pos.r };
+        abode.locationSpiritMultiplier = veinMult;
+
+        const msg = `${engine.getTimeStr()}【洞府】洞府已迁至${zhou.name}(${pos.q}, ${pos.r})，引动当地地脉灵泉（修炼额外 +${Math.round((veinMult - 1) * 100)}%）。`;
+        engine.state.history.push(msg);
+        engine.eventBus?.emit({ type: 'ABODE_CHANGED', level: abode.level, action: 'RELOCATE' });
+        return { success: true, message: msg };
+    }
+
+    static upgradeFormation(engine: GameEngine, key: AbodeFormationKey): AbodeActionResult {
+        const abode = this.getAbodeState(engine);
+        const def = ABODE_FORMATIONS.find((f) => f.key === key);
+        if (!def) return { success: false, message: '未知阵法类型。' };
+
+        if (abode.level < def.minAbodeLevel) {
+            const reqName = ABODE_LEVELS[def.minAbodeLevel]?.name || `${def.minAbodeLevel}级`;
+            return { success: false, message: `洞府品阶不足，布设「${def.name}」至少需要「${reqName}」。` };
+        }
+
+        const formations = abode.formations || (abode.formations = { spiritGather: 0, alchemyFurnace: 0, guardianArray: 0 });
+        const curLvl = formations[key] || 0;
+        if (curLvl >= def.maxLevel) {
+            return { success: false, message: `「${def.name}」已臻圆满（${def.maxLevel} 阶）。` };
+        }
+
+        const cost = def.costs[curLvl] || 9999;
+        const money = InventorySystem.getMoney(engine);
+        if (money < cost) {
+            return { success: false, message: `灵石不足，升级「${def.name}」需要 ${cost} 灵石（当前 ${money}）。` };
+        }
+
+        InventorySystem.spendMoney(engine, cost);
+        formations[key] = curLvl + 1;
+        const msg = `${engine.getTimeStr()}【洞府】消耗 ${cost} 灵石将「${def.name}」修缮至第 ${formations[key]} 阶！`;
+        engine.state.history.push(msg);
+        engine.eventBus?.emit({ type: 'ABODE_CHANGED', level: abode.level, action: 'FORMATION' });
+        return { success: true, message: msg };
     }
 }

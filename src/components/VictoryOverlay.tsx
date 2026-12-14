@@ -55,13 +55,21 @@ export const VictoryOverlay = ({ onClose }: { onClose: () => void }) => {
 
     const endings = useMemo(() => {
         const parts: string[] = [];
+        const stance = gameState.calamity?.stance;
+        if (stance === 'GUARDIAN' || gameState.flags.includes('ENDING:PATH_GUARDIAN')) {
+            parts.push('【护道济世】你团结九州各宗镇压了归墟裂隙，山门重新点起长明灯，万民得以安居乐业。');
+        } else if (stance === 'HEGEMON' || gameState.flags.includes('ENDING:PATH_HEGEMON')) {
+            parts.push('【霸业统宗】九霄之下再无纷争，群雄伏首听令于你创立的仙盟新秩。');
+        } else if (stance === 'TRANSCENDENT' || gameState.flags.includes('ENDING:PATH_TRANSCENDENT')) {
+            parts.push('【独断万古】你于归墟余烬中勘破大道真谛，一剑斩开天门，飘然踏入更高位面。');
+        }
         if (gameState.flags.includes('STORY:FINAL_SUPPORT_REFUGEES')) parts.push('你护下来的流民与伤者，终于迎来了能安稳生火做饭的夜晚。');
         if (gameState.flags.includes('STORY:FINAL_SUPPORT_SCATTERED')) parts.push('那些原本四散的散修，第一次真正以同道身份并肩站到了最后。');
         if (gameState.flags.includes('STORY:FINAL_SUPPORT_WAR_FORGE')) parts.push('战前赶制的法器与符箓没有白费，很多本该断掉的命数因此接了回来。');
         if (gameState.flags.includes('STORY:FALLEN_HESITATED')) parts.push('你想起那些差一点坠入归墟的人，也想起自己一路上究竟为何没有停下。');
         if (parts.length === 0) parts.push('黑潮虽退，这方天地仍带着伤，但至少从此又有了重新生长的资格。');
         return parts;
-    }, [gameState.flags]);
+    }, [gameState.flags, gameState.calamity?.stance]);
 
     const closeEpilogue = () => {
         if (!gameState.flags.includes(READ_FLAG)) {

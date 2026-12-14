@@ -89,7 +89,7 @@ export const Codex = () => {
 
             {/* Header */}
             <div className="shrink-0 pt-10 pb-4 text-center z-10 w-full flex flex-col items-center bg-gradient-to-b from-void via-void/95 to-transparent">
-                <h2 className="text-5xl font-serif font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-500 tracking-widest text-glow" style={{ fontFamily: '"Ma Shan Zheng", serif' }}>
+                <h2 className="text-5xl font-display font-bold text-transparent bg-clip-text bg-gradient-to-b from-slate-800 to-slate-500 tracking-widest text-glow">
                     万象图鉴
                 </h2>
                 <div className="text-xs font-mono text-emerald-500/60 tracking-[0.5em] uppercase mt-2">
@@ -331,7 +331,7 @@ export const Codex = () => {
                                                         <span className="text-slate-700 bg-slate-50 p-2 rounded-lg border border-slate-100">
                                                             {renderLucideIcon(sys.icon, "w-6 h-6")}
                                                         </span>
-                                                        <h3 className="text-2xl font-bold font-serif text-slate-800 tracking-wider text-outlined">{sys.name}</h3>
+                                                        <h3 className="text-2xl font-bold font-serif text-slate-800 tracking-wider">{sys.name}</h3>
                                                     </div>
                                                     <span className={`text-xs px-2.5 py-1 rounded border font-mono ${sys.status === 'AVAILABLE' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : sys.status === 'WIP' ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
                                                         {sys.status}
@@ -436,7 +436,7 @@ export const Codex = () => {
                                             <span className={`text-sm px-3 py-1 rounded-full border font-medium font-serif ${QUEST_TYPE_COLOR[quest.type]}`}>
                                                 {QUEST_TYPE_LABEL[quest.type]}
                                             </span>
-                                            <h3 className="text-xl font-serif font-bold text-slate-800 tracking-wider text-outlined">{quest.title}</h3>
+                                            <h3 className="text-xl font-serif font-bold text-slate-800 tracking-wider">{quest.title}</h3>
                                         </div>
                                         <span className="text-xs font-mono text-slate-400">{quest.id}</span>
                                     </div>

@@ -133,7 +133,7 @@ export const SaveLoadModal = ({ mode, onClose }: SaveLoadModalProps) => {
                 />
 
                 <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-2xl font-serif text-slate-800 tracking-[0.2em] font-bold" style={{ fontFamily: '"Ma Shan Zheng", serif' }}>
+                    <h2 className="text-2xl font-serif text-slate-800 tracking-[0.2em] font-bold">
                         {mode === 'LOAD' ? '读取存档' : mode === 'NEW' ? '选择存档位' : '保存进度'}
                     </h2>
                     <button onClick={onClose} className="text-slate-400 hover:text-slate-600 transition-colors">✕</button>

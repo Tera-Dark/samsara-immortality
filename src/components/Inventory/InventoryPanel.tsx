@@ -214,14 +214,14 @@ export const InventoryPanel: React.FC<InventoryPanelProps> = ({ onClose }) => {
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-                                {filteredInventory.map((slot) => {
+                                {filteredInventory.map((slot, index) => {
                                     const item = ITEMS[slot.itemId];
                                     if (!item) return null;
                                     const isSelected = selectedItem === slot.itemId && !isSlotSelected;
 
                                     return (
                                         <button
-                                            key={`${slot.itemId}-${slot.count}`}
+                                            key={`${slot.itemId}-${index}`}
                                             onClick={() => {
                                                 setSelectedEquipSlot(null);
                                                 setSelectedItem(slot.itemId);
